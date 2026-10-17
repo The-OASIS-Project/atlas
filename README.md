@@ -102,6 +102,7 @@ Memory has its own subdirectory at [`dawn/memory/`](dawn/memory/) — see the [m
 | Document | Description |
 |----------|-------------|
 | [SCHEDULER_DESIGN](dawn/archive/SCHEDULER_DESIGN.md) | Timers, alarms, reminders, scheduled tasks — fully implemented |
+| [USER_TIMEZONE_DESIGN](dawn/archive/USER_TIMEZONE_DESIGN.md) | Each user's times in their own zone: `tz.c` (named-zone clock times on libical, one RFC 5545 DST rule, `tz_parse`), `user_tz(user_id)`, the settings migration, everything Friday reads, says and schedules in the user's zone; repeating events on the owner's clock (v108), and the scheduler work it surfaced (every ring ends, one owner for the speaker's sound) |
 | [TOOL_PLAN_EXECUTOR_DESIGN](dawn/archive/TOOL_PLAN_EXECUTOR_DESIGN.md) | Plan executor DSL: multi-step tool orchestration, conditionals, loops, variable binding, safety controls, sleep step |
 | [WEB_IMAGE_SEARCH](dawn/archive/WEB_IMAGE_SEARCH.md) | Image search tool: SearXNG, curl_multi concurrent fetch, SSRF DNS pinning, magic byte validation, LRU cache, WebUI lightbox |
 | [CALDAV_DESIGN](dawn/archive/CALDAV_DESIGN.md) | CalDAV calendar integration (multi-account, RFC 4791, Google OAuth, RRULE) |
