@@ -1,9 +1,11 @@
 # Each user's times in their own zone
 
-**Status:** shipped October 2026 in DAWN PR #64 (foundation) and PR #65 (the switch, plus the
-scheduler work it surfaced). This is the as-built record; the code is the source of truth:
+**Status:** shipped October 2026 in DAWN PR #64 (foundation), PR #65 (the switch, plus the
+scheduler work it surfaced) and PR #70 (the WebUI in the user's zone, and the scheduler's
+remaining ring endings). This is the as-built record; the code is the source of truth:
 `src/core/tz.c`, `src/core/user_tz.c`, `src/core/scheduler_recur.c`,
-`src/auth/auth_db_migrations_v107.c`, `src/auth/auth_db_migrations_v108.c`.
+`src/auth/auth_db_migrations_v107.c`, `src/auth/auth_db_migrations_v108.c`,
+`www/js/core/time.js`.
 
 ## 1. The problem
 
@@ -29,8 +31,8 @@ says, writes or schedules.
 **Out:**
 - **Logs and housekeeping** stay on the server's clock (greeting, backup hour, memory decay,
   metrics, scheduler log lines, dawn-admin listings).
-- **Already zone-independent:** weather and stocks (their own zone), the WebUI (formats in the
-  browser), outgoing email `Date` headers (they carry an offset).
+- **Already zone-independent:** weather and stocks (their own zone), outgoing email `Date`
+  headers (they carry an offset).
 - **Household telemetry (`stat_tool.c`)** describes the house's day, so it stays on the house
   zone.
 - **`time_query_parser`'s fuzzy windows** ("last week") stay as they are: a window of a day or
@@ -106,6 +108,23 @@ prompt's separate "Timezone:" line is gone.  (That is the tool's answer to the m
 - **Memory extraction's anchor date** (the date "yesterday" is resolved against), from one
   builder, `memory_extraction_anchor_line()`. Benchmarks are unaffected: their user has no zone
   and they set no daemon zone, so it stays UTC.
+- **The WebUI** (#70). It sends instants and used to format them in the browser's zone, so a
+  user set to Los Angeles in a New York browser heard 7 AM and saw 10 AM.
+  - **Delivery:** the authenticated `session` frame carries `timezone` (`tz_name(user_tz(user_id))`, the zone
+    in force), and a My Settings save sends `timezone_changed` to the user's browser connections
+    (it may repeat the current zone). Both are in `docs/WEBSOCKET_PROTOCOL.md`; Aurora reads the
+    same two frames.
+  - **`DawnTime`** (`www/js/core/time.js`) formats instants with that `timeZone` and does the
+    day math: a "civil date" is a local `Date` at midnight whose fields are the zone's calendar
+    date, so calendar arithmetic works on it unchanged, and only `startOf()` turns one back into
+    an instant (the zone's first instant of that day, after a skipped midnight when there is
+    one).
+  - **Users:** the calendar (grid, window edges, buckets, detail), the scheduler panel, history
+    groups and export file names, memory panels, chat export, the document library, the admin
+    pages. The calendar, scheduler panel and history redraw on a zone change. Relation dates in
+    the memory panel stay UTC on purpose (a bare date is stored as UTC midnight).
+  - **Settings hints:** Localization says it is the server's default, My Settings that it is the
+    user's own.
 
 ## 5. The scheduler
 
@@ -156,6 +175,21 @@ As built:
   ownership as dismiss does. At the snooze limit it dismisses and says so.
 - **Shutdown** waits for live sound threads before freeing the chime buffers (and leaks them if
   one is stuck in the audio device).
+- **Rings a stop left open end at startup** (#70, `end_interrupted_rings`). Only the scheduler
+  thread sets `ringing`, and the sweep runs on it before anything fires (after the 30 s startup
+  wait, whatever `missed_event_recovery` says), so every ringing row is a leftover. Each ends as
+  its ring would have (alarm timed out, timer or reminder dismissed, task or briefing missed)
+  through `scheduler_db_end_ring`, bound to its firing; an alarm, timer or reminder is announced
+  as ended (a browser that reconnected stops its alarm loop) and the panels refresh; a repeating
+  one gets its next occurrence. On installs from
+  before #65, series stopped by the old never-ending rings resume (an UPGRADING entry says so).
+- **A running task or briefing can't be dismissed** (#70). It is `ringing` while it runs and
+  schedules its own next occurrence, so a dismiss by id doubled its series. `scheduler_db_dismiss`
+  ends only a timer, alarm or reminder; `scheduler_db_end_ring` (the rings' own endings and the
+  sweep) ends any type. The panel shows it as RUNNING NOW with no Dismiss, its banner's Close is
+  local, and a briefing whose thread can't start ends as missed.
+- **A failed WebUI dismiss** re-reads the row and rebroadcasts "Dismissed" only when the ring has
+  ended (#70).
 
 ## 6. Decisions
 
@@ -164,6 +198,10 @@ As built:
 3. Household telemetry stays on the house zone.
 4. The memory anchor date moved with the switch.
 5. Both zone dropdowns use the browser's full list.
+6. The WebUI shows the user's zone, not the browser's (#70), so a user sees the times Friday
+   says.
+7. Stopped series resume after the startup sweep, with an UPGRADING note; no age cutoff, since
+   the data can't tell an old stuck row from a long outage.
 
 **Declined on review** (each needs someone to name a time inside the one DST gap or repeated hour
 a year):
@@ -172,6 +210,8 @@ a year):
   DTSTART's wall clock through parsing, expansion and edits.
 - An instant in the second pass of the fall-back hour is written back as the first (zone-local
   fields can't name the later pass).
+- `DawnTime.startOf()` takes the second midnight where clocks fell back across midnight (Gaza
+  2015/2018 and similar); no current rule does.
 
 **Not changed:** RFC 5545 §3.3.10's "ignore instances at a nonexistent local time" was corrected
 by verified erratum 4271 (2015) to treat them like §3.3.5 date-times (moved forward), which is
@@ -190,18 +230,18 @@ what DAWN does and what Calendar.app and Google Calendar do.
   - `test_auth_db`: `user_tz`, v107, v108 (snoozed and ringing rows, offset literals, day
     rotation, an empty time, a rerun).
   - `test_scheduler`: ring endings bound to their firing, snooze from ringing only, the caller's
-    ringing lookup.
+    ringing lookup, a running briefing that a dismiss can't end but a ring's ending can.
   - `test_calendar_query_window`: a user zone different from the process zone, and a DST day.
 - **ThreadSanitizer and ASan:** clean on the concurrent-conversions test.
+- **`DawnTime`:** in Node under several browser zones (DST days, a skipped midnight, Lord Howe,
+  +14/-11 offsets), and against a minute-by-minute scan of 18 zones over five years.
 - **Live:** migrations v107 and v108 on a real database, calendar times, the turn's time line and
-  the time tool, the settings dropdowns and save, with the user's zone the same as the server's.
-  A user in a different zone from the server is covered by the unit tests; a live check of it is
-  pending.
+  the time tool, the settings dropdowns and save. With a Los Angeles user in a New York browser:
+  Friday's times, timers and calendar answers, the WebUI's calendar, scheduler panel and history,
+  and a live switch across tabs. An alarm left ringing across a restart (timed out, one next
+  occurrence, the browser went quiet) and a running briefing in the panel.
 
 ## 8. Open
 
-- **Rows left `ringing` by a restart** are never recovered, so a repeating one stops until
-  dismissed by hand. Fix: a startup sweep, then restricting ring endings to timers, alarms and
-  reminders, so a dismiss by id of a running briefing can't duplicate its series.
 - **A Settings change to `[localization] timezone` needs a restart**, as it did before: the
   daemon's zone is resolved once at startup.
