@@ -35,6 +35,11 @@ Ground your attack-surface map in the actual system as documented, not a generic
 Analysis process:
 1. Map attack surface (all untrusted inputs)
 2. Trace data flow to find unsafe usage
+   When the change rests on a property that must hold on every path (a taint or origin
+   label, ownership, a privacy or withdrawal rule), the correctness reviewer's check 15
+   (path enumeration: producers, carriers, read-backs, lifecycle edges, one row each)
+   is the table to work from; ask for it or build it rather than reviewing only the
+   changed lines, and judge each row by what a steered run could reach through it.
 3. Rate by severity (CRITICAL/HIGH/MEDIUM/LOW)
 4. Provide concrete fixes
 
