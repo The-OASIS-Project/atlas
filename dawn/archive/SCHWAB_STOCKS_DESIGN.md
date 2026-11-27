@@ -248,10 +248,12 @@ panel opened later starts with a fresh fetch.
   can warn before the weekly relink is due. The relink is `dawn-admin schwab auth`; the panel only
   says where to go.
 - **No sticky latch on a dead credential.** The design called for an "auth-dead" latch that would
-  stop fetching until relink. As built, `token_expired` and `not_connected` retry every 5 minutes
-  instead, so a relink is picked up within minutes without a daemon restart, and the expected
-  weekly expiry can't wedge the panel. 429s back off from 60 s, doubling to 10 minutes; other
-  errors retry after 60 s.
+  stop fetching until relink. As built, `token_expired` and `not_connected` hold off for 5 minutes
+  and then retry, so a relink is picked up without a daemon restart and the expected weekly expiry
+  can't wedge the panel. 429s hold off from 60 s, doubling to 10 minutes; other errors 60 s. These
+  are the earliest a retry can happen, not a schedule: a retry still needs the fetch rule above
+  (nothing cached, or the regular session open), so with a snapshot cached, a relink outside
+  regular hours is picked up when the session opens.
 
 ### What the numbers mean
 
