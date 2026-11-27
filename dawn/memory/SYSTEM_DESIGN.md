@@ -1407,6 +1407,12 @@ Total: 1 fact, 1 summary
 
 Deletes a specific fact by numeric ID. Requires exact ID match to prevent accidental bulk deletion.
 
+> **As built today.** `forget` takes up to 50 fact IDs in one call, and two optional parameters:
+> `duplicate_of` (the fact being kept when the listed IDs say the same thing: they are merged into
+> it, restorable, not deleted) and `newer_fact_id` (the newer value when the listed IDs are an old
+> value it replaces). The single-ID form below is the original design; its principles (exact numeric
+> IDs, ownership check) still hold. What a forget leaves behind is in §9.1.4.1.
+
 **Tool Definition:**
 
 ```json
@@ -1638,7 +1644,7 @@ The extraction job can also detect if a fact was already stored via tool call (d
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
-### 9.2 RAG Retrieval (On-Demand)
+### 9.3 RAG Retrieval (On-Demand)
 
 RAG retrieval happens **during conversation** when the user's query might benefit from document search.
 
