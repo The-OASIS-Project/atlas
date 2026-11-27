@@ -1,8 +1,8 @@
 # Reranker Workstream — Dominant-Token Heuristic
 
-**Status**: shipped 2026-05-13 (commit `0e9d5c3` and friends — see `dawn/docs/TODO.md` shipped log).  Three sub-phases ran same-day: Phase A diagnostic + Phase B-i Python prototype + Phase B-ii C implementation + review-fix pass.  18/18 unanimous bench across all three providers (anthropic / openai / local).  Total spend ~$1.08 paid, agent ~8 hours.
+**Status**: shipped 2026-05-13 (commit `0e9d5c3` and friends).  Three sub-phases ran same-day: Phase A diagnostic + Phase B-i Python prototype + Phase B-ii C implementation + review-fix pass.  18/18 unanimous bench across all three providers (anthropic / openai / local).  Total spend ~$1.08 paid, agent ~8 hours.
 
-**Motivation**: The cross-encoder reranker workstream sat in `dawn/docs/TODO.md` and `STATE.md`'s "next session" callout as Feature 2 from the EMBEDDING_UPGRADE plan, motivated as the structural fix for cosine over-inclusion on dominant tokens (e.g., "mother" pulling in birthday context for Mother's Day queries).  The prior reranker investigation (atlas/dawn/memory/RERANKER_INVESTIGATION.md) was reverted with a clear verdict — ms-marco doesn't transfer to conversational data, latency dominates voice-mode budget, multi-signal hybrid beats reranker-on-retrieval by 19pp on LoCoMo.
+**Motivation**: The cross-encoder reranker workstream sat in the open backlog and `STATE.md`'s "next session" callout as Feature 2 from the EMBEDDING_UPGRADE plan, motivated as the structural fix for cosine over-inclusion on dominant tokens (e.g., "mother" pulling in birthday context for Mother's Day queries).  The prior reranker investigation (atlas/dawn/memory/RERANKER_INVESTIGATION.md) was reverted with a clear verdict — ms-marco doesn't transfer to conversational data, latency dominates voice-mode budget, multi-signal hybrid beats reranker-on-retrieval by 19pp on LoCoMo.
 
 The shipped fix is a non-ML heuristic, not a cross-encoder.  This matches the prior investigation's "Next Direction" conclusion and closes the Feature 2 TODO entry — the dominant-token over-inclusion pathology that motivated the reranker is now bench-validated as fixed at the focus-injection layer.
 
@@ -247,7 +247,7 @@ Effort estimate:
 - C implementation + config plumbing: agent ~1 day
 - Unit tests: agent ~3 hr
 - Bench re-validation via `bench_focus_fix_rate.py` against the C implementation (not Python prototype): api ~$0.27 · 1 ckpt
-- Updates to STATE.md, TODO.md, dawn.toml.example, atlas docs: agent ~1 hr
+- Updates to STATE.md, the open-work list, dawn.toml.example, atlas docs: agent ~1 hr
 
 Total Phase B-ii: agent ~1.5 days · api ~$0.27 · 1 ckpt.
 
@@ -349,7 +349,7 @@ Not formally measured this turn — the heuristic is well below the per-turn bud
 
 ### Decision
 
-**Phase B-ii ships as default-on.**  The reranker workstream queued in `dawn/docs/TODO.md` and `STATE.md` is resolved — `weight_recency=0.30` + dominant-token heuristic together cover the entire focus-injection over-inclusion pathology surface observable on the current fixture suite.  Cross-encoder and Haiku-as-judge candidates from the Phase A decision matrix are explicitly not needed.
+**Phase B-ii ships as default-on.**  The reranker workstream queued in the open backlog and `STATE.md` is resolved — `weight_recency=0.30` + dominant-token heuristic together cover the entire focus-injection over-inclusion pathology surface observable on the current fixture suite.  Cross-encoder and Haiku-as-judge candidates from the Phase A decision matrix are explicitly not needed.
 
 ### What didn't ship + why
 

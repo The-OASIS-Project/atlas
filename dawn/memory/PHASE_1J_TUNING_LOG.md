@@ -144,7 +144,7 @@ The headline change is two lines:
 
 **Trigger:** Post-Step-4 (2026-05-12 full reextract producing ~271 summaries against the canonical extraction prompt) live observation suggested `weight_recency = 0.30` ranks recent semantic summary matches above legacy paraphrase-ladder facts on real user queries — a shape the v2 fixtures didn't probe.  Open tension was documented in `config_defaults.c` and `dawn.toml.example` for operators.
 
-**Scope (per `dawn/docs/PHASE_1J_REBENCH_DESIGN.md`):**
+**Scope (from the re-bench's working design; this log holds its results):**
 
 1. Harness drift fix — `DEFAULT_FOCUS_CONFIG.source_weights.memory_summary` 0.7 → 1.0 (mirrors the Step-3 production default); `top_k=8` kept as stress parameter with explicit comment.
 2. Four new fixture cases (12-15) added to `focus_probe_cases.json` (schema 2, total 15):

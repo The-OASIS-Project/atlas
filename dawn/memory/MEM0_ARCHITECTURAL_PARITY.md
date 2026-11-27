@@ -1,6 +1,6 @@
 # Mem0 Architectural Parity Plan
 
-**Status**: **Program complete and sealed (2026-05-17)** — Phase 1 shipped; Phase 2 reverted; Phase 3 surgical shipped; Phase 4A dead-lettered; Phase 4B confirmed.  Phase 4.5 (per-turn extraction, dev's separate idea filed mid-session — NOT from the Mem0 forensics) extracted and moved to `dawn/docs/TODO.md` as a living-doc TODO entry where it belongs.  This doc is now a historical reference for the closed program; archived to `atlas/dawn/memory/`.  See `## Outcomes` and `## Honest Retrospective` at the bottom for bench-validated reality.
+**Status**: **Program complete and sealed (2026-05-17)** — Phase 1 shipped; Phase 2 reverted; Phase 3 surgical shipped; Phase 4A dead-lettered; Phase 4B confirmed.  Phase 4.5 (per-turn extraction, dev's separate idea filed mid-session — NOT from the Mem0 forensics) extracted and moved to the open backlog as its own item, where it belongs.  This doc is now a historical reference for the closed program; archived to `atlas/dawn/memory/`.  See `## Outcomes` and `## Honest Retrospective` at the bottom for bench-validated reality.
 **Created**: 2026-05-16.
 **Authors**: Live design conversation, post-forensics analysis of `bench_v5_minimal.jsonl` + source-level comparison against [mem0ai/mem0](https://github.com/mem0ai/mem0) (Apache 2.0).
 
@@ -126,7 +126,7 @@ Effort: agent ~3-4h · api ~$5 (three A/B bench runs against extant cache) · 3 
 - **5A** — Full LoCoMo Mem0-protocol bench with all phases active.  Confirm headline gen-correctness.
 - **5B** — Diff vs OFF baseline using `diff_runs.py` for failure-class shifts.
 - **5C** — Atlas `STATE.md` update with the new leader-comparable position.
-- **5D** — TODO.md cleanup — move shipped items from `Active` to `Shipped`.
+- **5D** — backlog cleanup — move shipped items from open to shipped.
 
 Effort: agent ~3-4h · api ~$3 · 4 ckpt.
 
@@ -267,14 +267,14 @@ Deferred to Phase 5 combined-bench checkpoint per the original plan; no structur
 
 ### Phase 4.5 — Per-turn + end-of-session dual extraction — MOVED TO TODO
 
-The user's per-turn-extraction idea was filed in this doc during the 2026-05-16 cleanup session but was never part of the Mem0 forensics critical path.  On 2026-05-17 the full design was extracted into `dawn/docs/TODO.md` (active living-doc) so this doc could be sealed as a closed program reference.  Active tracking lives there.
+The user's per-turn-extraction idea was filed in this doc during the 2026-05-16 cleanup session but was never part of the Mem0 forensics critical path.  On 2026-05-17 the full design was extracted into the open backlog so this doc could be sealed as a closed program reference.  Active tracking lives there.
 
 ### Phase 5 — Final combined bench + write-up — THIS DOC
 
 - **5A** Final state: **0.7324 recall_gen**, LEADER-COMPARABLE on Mem0 protocol.  Same headline as Phase 1 ON; Phase 2 reverted, Phase 3 surgical landed cat-1 +2.5pp without moving aggregate.
 - **5B** Per-cat shifts vs pre-Phase-1 baseline (0.7057): cat-1 gen +2.5pp + Phase 1 BM25 contribution; cat-3 reach +0.9pp from BM25; cat-4 within noise.
 - **5C** Atlas `STATE.md` update pending — separate doc edit, see TODO in this session's plan.
-- **5D** Atlas update + TODO.md migration pending — separate fork.
+- **5D** Atlas update + backlog migration pending — separate fork.
 
 ## Honest Retrospective
 

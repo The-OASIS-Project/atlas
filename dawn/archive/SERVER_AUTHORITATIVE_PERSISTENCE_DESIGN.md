@@ -18,7 +18,7 @@ nothing — not live, and nothing persisted for it to refetch. Root cause: the r
 viewer and streams to it, and on the foreground path the **browser client-saves** the reply — so a
 second viewer of the same conversation is never told.
 
-This is the tracked "WebUI frame delivery: addressing model is the debt" item (docs/TODO.md), now with a
+This is the tracked "WebUI frame delivery: addressing model is the debt" open item, now with a
 concrete forcing function.
 
 ---

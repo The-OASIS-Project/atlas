@@ -118,7 +118,7 @@ Whisper(~600–900ms)**. The two downstream stages are optimized; the **flat sec
 you stop talking is the floor**, and nothing shipped touches it. The real remaining lever for
 *perceived* latency is a **smarter endpoint — an adaptive/shorter dwell that re-opens if you resume
 speaking** — but that's a UX design change with premature-cutoff risk, not a tweak. Deliberately
-deferred; captured in TODO.md. Flag it before chasing more ms off Whisper: the dwell is the bigger
+deferred; tracked as an open item. Flag it before chasing more ms off Whisper: the dwell is the bigger
 number.
 
 ---
@@ -201,7 +201,7 @@ target was bit-rotted (stale includes + a missing metrics link); fixed the inclu
 ## 9. Left on the table
 
 - **Adaptive/shorter dwell that re-opens on resumed speech** (§5) — the biggest *perceived*-latency
-  lever; UX design change, TODO.md.
+  lever; UX design change, still open.
 - **E4 resample-on-ingest** (§6) — ~0 endpoint resample + 3× ring memory + kills `s_decode_mutex`
   contention; MEDIUM effort, trigger-gated.
 - **Per-model floor** — 768 over-provisions the local mic's small (1.5s) chunks; a lower floor would

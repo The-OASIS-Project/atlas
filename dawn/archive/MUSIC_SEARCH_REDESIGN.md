@@ -188,7 +188,7 @@ metadata; a separate `exact`-match mode (fielded + ranking covers it).
 
 The high-value core shipped. Everything below is optimization, polish, or speculative
 capability — none addresses a problem hit in practice. Deliberately shelved 2026-09-22; each
-names the signal that should un-shelve it. (Pointer lives in `docs/TODO.md`.)
+names the signal that should un-shelve it. (Each stays an open, shelved backlog item.)
 
 | Item | Trigger to revisit |
 |---|---|

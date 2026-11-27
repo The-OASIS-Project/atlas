@@ -340,7 +340,7 @@ problem:
 
 `benchmarks/run_benchmark.py` argparse default vs `run_locomo()` function
 default disagree (`session` vs `dialog`). Documentation in
-`benchmarks/README.md` and atlas `MEMORY_SYSTEM_DESIGN.md` §14.3 claim
+`benchmarks/README.md` and atlas `SYSTEM_DESIGN.md` §14.3 claim
 LoCoMo runs at "dialog granularity" but the standard command produces
 session-granularity runs. Recommend either:
 

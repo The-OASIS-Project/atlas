@@ -1,8 +1,8 @@
 # Charles Schwab Stocks Tool — Design Document
 
 **Created**: September 2026
-**Implemented**: September 2026 (incremental, four rounds)
-**Status**: Complete — read-only. Trading is a separate, deferred, dangerous-gated tool.
+**Implemented**: September 2026 (incremental, four rounds; then the WebUI stocks panel and watchlist)
+**Status**: Complete — read-only. Voice tool plus a live WebSocket stocks panel (portfolio + watchlist). Trading is a separate, deferred, dangerous-gated tool.
 **CMake option**: `DAWN_ENABLE_SCHWAB_TOOL` (OFF by default; ON in the default/full/debug presets)
 **Latest commit**: `6e4b620` (transactions round)
 
@@ -11,7 +11,7 @@
 ## Overview
 
 A read-only market-data and brokerage tool for DAWN, backed by the Charles Schwab
-developer API. One LLM tool, `stocks`, exposes six actions:
+developer API. One LLM tool, `stocks`, exposes six read actions plus three watchlist actions:
 
 | Action | What it answers | Schwab endpoint |
 |--------|-----------------|-----------------|
@@ -21,8 +21,11 @@ developer API. One LLM tool, `stocks`, exposes six actions:
 | `history` | Price trend + return/volatility/drawdown/SMAs for one symbol | `GET /marketdata/v1/pricehistory` |
 | `fundamentals` | P/E, EPS, market cap, dividend yield, 52-week range, beta | `GET /marketdata/v1/instruments?projection=fundamental` |
 | `transactions` | Recent account activity (trades, dividends, deposits/withdrawals, fees) | `GET /trader/v1/accounts/{hash}/transactions` |
+| `watch_add` / `watch_remove` / `watch_list` | Edit or read the user's watchlist (the panel's watched tickers) | adds validated via `GET /marketdata/v1/quotes` |
 
 Everything is read-only — the stored OAuth token is never used to place a trade.
+The same service also feeds a live stocks panel over the WebUI WebSocket (see
+[Stocks panel (WebSocket)](#stocks-panel-websocket)).
 It's built to voice-first constraints (compact, LLM-facing result strings) and to
 DAWN's tool conventions (metadata-driven registration, three-layer split).
 
@@ -42,7 +45,7 @@ because it is the only one that touches an **undocumented** Schwab endpoint.
 | Enrollment | One-time-per-week CLI step (`dawn-admin schwab auth`), not the WebUI callback | Schwab pins the OAuth redirect to a loopback HTTPS URL registered in the developer app; DAWN's WebUI callback can't be used |
 | Account numbers | Masked to last 4 everywhere they egress (`…1234`) | Never surface a full brokerage account number to the LLM, logs, or TTS |
 | Pure analytics | `schwab_stats.c` (price math) and `schwab_txn.c` (transaction classify) are `math`/`json-c`-only, unit-tested | Isolates the parts most likely to be wrong from the network/OAuth layer; each has a Unity test with a fixture |
-| Caching | None — live queries | Quotes/positions/transactions change constantly; a one-shot voice query doesn't benefit |
+| Caching | None for the voice tool — live queries | Quotes/positions/transactions change constantly; a one-shot voice query doesn't benefit. The panel is different: it keeps one per-user snapshot fanned to every viewer (see Stocks panel) |
 | Read-only | No trading in any round | Trading is irreversible and financial; it will be a separate tool with a dangerous-action gate |
 | Transaction category filter | User-language ENUM (`trades`/`dividends`/`deposits`/`withdrawals`/`fees`/`all`) mapped server-side to Schwab's raw type set | The LLM never sees Schwab's 15 raw enum strings; the service whitelists (ENUM params are not validated at dispatch) |
 | Return metrics | Deferred, not attempted | Schwab serves only a ~1-year transaction window and no historical valuations, so lifetime performance is infeasible; the classifier tags external-vs-internal cash flows now so a future round can compute it |
@@ -51,7 +54,7 @@ because it is the only one that touches an **undocumented** Schwab endpoint.
 
 ```
 ┌─────────────────┐   metadata + dispatch only
-│  schwab_tool.c  │   tool_metadata_t "stocks", 6 actions, param extraction
+│  schwab_tool.c  │   tool_metadata_t "stocks", 9 actions, param extraction
 └───────┬─────────┘
         │ action + packed value ("::field::value")
 ┌───────▼─────────┐   orchestration + LLM-facing formatting
@@ -185,6 +188,152 @@ combined **"Unrealized P/L (long positions)"** line with a % against summed cost
 basis. Labeled "long" because short-position P/L lives in a different field;
 realized P/L is not attempted (the transaction rows carry no per-lot basis).
 
+## Stocks panel (WebSocket)
+
+A live portfolio and watchlist panel for a WebUI client (Aurora renders it; DAWN serves the data).
+Shipped September 2026 (dawn `59b5033` portfolio, `8347bcc` link expiry, `6942ee7` market hours,
+`4dcbf17` watchlist + extended hours). The wire contract is in `docs/WEBSOCKET_PROTOCOL.md`
+(Stocks Panel) in the dawn repo; this section records why it is shaped the way it is.
+
+### One fetch, fanned out, on its own thread
+
+A browser subscribes (`stocks_portfolio_subscribe`, `stocks_watch_subscribe`) or asks once
+(`…_get`); the server pushes `stocks_portfolio_update` / `stocks_watch_update`. Everything comes
+from a per-user server-side snapshot, never a fetch per viewer. Three rules keep it far inside
+Schwab's limit for individual developer apps (120 requests a minute, HTTP 429 past it):
+
+1. **Fetch once per user, fan out to every subscribed connection** of that user.
+2. **Requests never fetch.** Subscribe and get send whatever the cache holds and wake the
+   refresher; they cannot make a fetch happen sooner than its own rules allow.
+3. **Refresh only when it's useful:** a connection of that user is subscribed, and either the cache
+   is empty or the regular session is open and the snapshot is older than 30 s. Attempts (success
+   or failure) are at least 30 s apart, so a subscribe storm against a failing account can't
+   outrun the cadence.
+
+That is one `/accounts?fields=positions` call per 30 s per user, plus one `/quotes` for the
+watchlist: about 4 calls a minute in market hours and none when nobody is watching. Names for
+held equities add a call only for symbols not yet named (cached for the daemon's life); the
+extended-hours overlay adds one `/quotes` per fetch made in a pre/post window.
+
+**A dedicated refresher thread, woken by a condition variable.** The portfolio call can block for
+many seconds. The only periodic thread already running is the main loop's 1 Hz heartbeat, which is
+the local voice thread, and the lws service thread serves every socket; neither may block on a
+broker's HTTP call. So one persistent thread owns every Schwab call for the panel. It waits on a
+condition variable with a 30 s timeout; a subscribe, get or watchlist edit signals it, so a first
+fetch happens at once. Its mutex guards only the caches and is never held across the HTTP call or
+a send.
+
+**Fan-out walks the registry after the fetch.** A browser can close mid-fetch and its connection
+be freed. The refresher collects subscribed *user ids* (not connections), releases the registry,
+fetches, then takes the connection registry again and sends to whatever subscribed connections of
+that user exist now. No connection pointer is held across the HTTP call.
+
+**An empty cache always gets one fetch,** even with the market closed. Without it a daemon started
+on a Friday night would show a blank panel until Monday. The snapshot carries its fetch time
+(`as_of`), so a closed-market panel shows the last session's numbers labelled with when they were
+taken, not as live. A user's cache is dropped once none of their connections is subscribed, so a
+panel opened later starts with a fresh fetch.
+
+### Failure states
+
+`status` is `ok`, `not_connected`, `rate_limited`, `token_expired` or `error`.
+
+- **Transient failures keep the numbers.** `rate_limited`, `error`, and `not_connected` with an
+  earlier snapshot all send the last-known snapshot with its original `as_of`, so the panel dims
+  and says "as of …" instead of blanking. A money panel that blanks on one failed call reads as
+  broken.
+- **`token_expired` is a state-only frame,** no numbers: the credential is dead, so the old numbers
+  stop being trustworthy as "the portfolio". Every frame, this one included, carries
+  `link_expires_at` (link time + Schwab's fixed 7-day refresh-token life) when known, so the panel
+  can warn before the weekly relink is due. The relink is `dawn-admin schwab auth`; the panel only
+  says where to go.
+- **No sticky latch on a dead credential.** The design called for an "auth-dead" latch that would
+  stop fetching until relink. As built, `token_expired` and `not_connected` retry every 5 minutes
+  instead, so a relink is picked up within minutes without a daemon restart, and the expected
+  weekly expiry can't wedge the panel. 429s back off from 60 s, doubling to 10 minutes; other
+  errors retry after 60 s.
+
+### What the numbers mean
+
+- **Every holding is listed, with its asset type** (`equity`, `etf`, `option`, `mutual_fund`,
+  `cash_equivalent`, `other`, from `instrument.assetType`). Nothing is hidden: the rows have to
+  reconcile to the account value, and dropping options or funds makes them not add up. Schwab
+  reports most ETFs as `EQUITY` here (`COLLECTIVE_INVESTMENT` maps to `etf`), so the
+  equity/ETF split is not reliable.
+- **Account value is `currentBalances.liquidationValue`,** not the sum of positions plus cash. It is
+  Schwab's own total, so it reconciles whether or not a money-market sweep also appears as a
+  position row (the one question that was never settled; see below).
+- **Day change is per position** (`currentDayProfitLoss`); account and total day change are sums.
+- **Percents** are percentages (`18.82` is +18.82 %), signed, against the basis "whole minus the
+  component": day change against prior close (`value − day_change`), unrealized P/L against cost
+  (`value − unrealized_pl`), 0 when the basis is zero. Account and total percents use the summed
+  position values as the whole, never `liquidationValue`, which includes cash and would dilute
+  them. Unrealized P/L is `longOpenProfitLoss` (long positions), as in the voice tool.
+- **`price`** is sent rather than left for the client to derive from value / quantity, to avoid
+  rounding drift.
+
+### Schwab facts measured live (September 2026)
+
+- **After hours, `/accounts` `marketValue` already tracks the extended-hours price,** not the
+  regular close. Overlaying the extended price onto value and day change would count the move
+  twice. So the overlay is a separate per-row field, `ext {price, change, change_pct}`, per share,
+  measured against the regular-session close (`regular.regularMarketLastPrice`). On the portfolio
+  its value is `ext.change` (the after-hours move alone; `day_change` is against the prior close);
+  on the watchlist the base price is the quote's `lastPrice`, so both are useful. It is fetched only
+  when the subscriber opted in (`ext_hours`) and the session is pre or post, and is emitted only
+  while it is, so a stale overlay can't leak into a closed-market frame.
+- **`/accounts` carries no description for equity holdings** (the instrument is symbol, CUSIP,
+  asset type and little else). Names come from `/quotes?fields=reference`, one batched call for
+  the symbols not yet named.
+- **Schwab caps reference names at about 20 characters at the source** ("Example Technology,
+  Inc." arrives as "EXAMPLE TECHNOLOGY I").
+  `/instruments` (fundamental and symbol-search projections) returns the same truncated strings, so
+  a separate name path would cost a call per symbol for nothing. Title-casing was rejected: a
+  mid-word cut in title case ("Example Technology I") reads like a bug.
+- **An unknown ticker** comes back in `/quotes` `errors.invalidSymbols`. The watchlist validates
+  adds against it on the refresher thread and stores only symbols Schwab didn't flag (during an
+  outage nothing is flagged, so nothing valid is lost). A stored symbol a successful fetch doesn't
+  return is sent as `quotable: false` so the user can see and remove it; a valid symbol off-hours
+  still returns, with a stale price.
+
+### Market hours: a static NYSE table
+
+`market_hours_us_equity()` (`src/core/market_hours.c`) is a pure function: a DST-aware Eastern
+clock, NYSE's full-day holidays with their weekend shifts (Good Friday by computus), and the
+13:00 early closes, with pre 07:00–09:30 and post close–20:00 ET (Schwab's extended session). It
+decides the `market` label, whether the 30 s cadence runs, and whether the overlay applies. It was
+chosen over Schwab's `/marketdata/v1/markets`, which needs an offset-aware parse of each day's
+session times and a live capture to pin it, for no gain on scheduled days. It misses only
+unscheduled closures (a national day of mourning, a weather closure), and a new holiday needs a
+code change.
+
+### Watchlist
+
+A per-user list of not-held tickers (table `stocks_watchlist`, schema v86, at most 25 symbols:
+one `/quotes` batch). Edited from the panel (`stocks_watch_set`) or by voice (the `stocks` tool's
+`watch_add` / `watch_remove` / `watch_list`); a voice edit tells the panel cache to refetch. It has
+its own subscription, independent of the portfolio's.
+
+### No config
+
+There is no `[stocks]` section. The panel is on when Schwab is linked and a browser subscribes;
+the cadence, backoffs and caps are named constants nobody needs to tune. The whole panel is
+compiled only with `DAWN_ENABLE_SCHWAB_TOOL`.
+
+### Not built
+
+- **Schwab Streamer** (`userPreference` → `streamerInfo` → a `LEVELONE_EQUITIES` socket): looked
+  at as a lower-latency, lower-call alternative to polling, never built. 30 s polling is enough.
+- **A WebUI-owned Schwab reconnect.** The relink stays the operator's CLI step; if one is ever
+  wanted it is a WebUI admin action, not the panel's.
+- **Folding cash-equivalents into the cash line:** permanently deferred. Whether a sweep or money
+  fund appears in both `cashBalance` and a position row was never confirmed, and the totals don't
+  depend on it (they use `liquidationValue`).
+- **Grouping rows by asset type;** each row carries a type badge instead.
+- **A refresh cadence outside regular hours.** Off-hours the panel shows the snapshot of its last
+  fetch, which happens when the cache is empty (a panel opened with no other subscriber) or, for
+  the watchlist, after an edit.
+
 ## Security
 
 - **Account numbers** are masked to the last 4 before any egress; the raw
@@ -220,6 +369,11 @@ applied).
   against a **scrubbed synthetic fixture** shaped from the live capture (trade with
   fee legs, sell, dividend-with-no-symbol, journal, ACH deposit/withdrawal), plus
   the digit-masking cases. If Schwab's schema drifts, these go red.
+- `tests/test_schwab_portfolio.c`, `tests/test_schwab_quotes.c` — the panel's parsers and
+  serializers against synthetic fixtures (asset-type mapping, an option row, bad input,
+  state-only and extended-hours frames, reference names, invalid symbols).
+- `tests/test_market_hours.c` — session boundaries, weekends, holidays (with their observed
+  shifts) and half-days.
 - Live-verified end-to-end on a real linked account (102 transactions classified,
   filters reconcile, account masked).
 
@@ -247,5 +401,10 @@ applied).
 | `src/tools/schwab_client.{c,h}` | Thin authenticated JSON GET; `schwab_rc_t` |
 | `src/tools/schwab_stats.{c,h}` | Pure price-history analytics |
 | `src/tools/schwab_txn.{c,h}` | Pure transaction classifier + aggregates + memo masking |
+| `src/tools/schwab_portfolio.{c,h}` | Pure `/accounts` parser into a structured snapshot + panel JSON |
+| `src/tools/schwab_quotes.{c,h}` | Pure `/quotes` parser (names, prices, extended-hours overlay, invalid symbols) + watchlist JSON |
+| `src/tools/schwab_watchlist.{c,h}` | Per-user watchlist storage (`stocks_watchlist`) |
+| `src/core/market_hours.{c,h}` | Pure US-equity session calendar (NYSE holidays, half-days, DST) |
+| `src/webui/webui_stocks.c` | Panel verbs, per-user caches, refresher thread, fan-out |
 | `include/tools/schwab_service.h` | Service prototypes |
 | `docs/SCHWAB_SETUP.md` (dawn repo) | Operator setup + enrollment walkthrough |

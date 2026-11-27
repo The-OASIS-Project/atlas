@@ -264,7 +264,8 @@ the database the next turn read 61,472 of the previous 61,474 tokens.
 ### 3.3 OpenAI: Responses vs. Chat Completions
 
 - **Responses** (the precedent: an earlier reorder took cross-turn caching from 9% to 99%) keeps the
-  current turn's context as a user item before the question, reasoning items replayed in original
+  turn's context as parts at the front of the question's own user message (only a research run's
+  volatile block becomes a separate user item before the question), reasoning items replayed in original
   order next to their `function_call`. Direct OpenAI on Responses read the whole prior prompt across
   turns (27,080 / 27,083).
 - **OpenAI drops previous-turn reasoning items**, so a turn whose tail was reasoning-heavy has that

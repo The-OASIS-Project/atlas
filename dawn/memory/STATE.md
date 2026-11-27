@@ -2,13 +2,13 @@
 
 Read this before starting memory work. It holds where DAWN's memory stands against published
 systems, why work paused where it did, what has already been tried and failed, and what's next.
-History lives in git and in `dawn/docs/DONE.md`; design detail lives in the docs linked below.
+History lives in git; design detail lives in the docs linked below.
 
 **North star:** JARVIS/FRIDAY minus the sci-fi. The assistant knows the user, brings up the right
 context as the conversation moves, and never makes things up. Benchmarks serve that; they don't
 define it.
 
-**Last updated:** 2026-10-14.
+**Last updated:** 2026-11-27.
 
 ## Where it stands
 
@@ -66,6 +66,56 @@ model. Cat-3 multi-hop (0.533) is still the weakest category.
 How the May baseline was reached (BM25, extraction prompt v2, specificity rules):
 [MEM0_ARCHITECTURAL_PARITY.md](MEM0_ARCHITECTURAL_PARITY.md).
 
+## Extraction prompt ablation (2026-10-22)
+
+**Method.** DAWN's own extraction (the bench binary with the compiled prompt, or a variant
+template from a file) ran on a fixed set of 40 real conversations into scratch databases, with
+Claude Haiku 5.5 at medium effort. A judge model sorted each run's facts into keep tiers and
+discard kinds, and a coverage pass marked each keep-tier fact of one run as covered, partial or
+missing in another, so lost recall could be told from rewording. Tooling printed counts only.
+The baseline was taken after the category field left the prompt (below), so every arm fed the
+judge the same input. Each prompt section was removed in turn, then the droppable ones together;
+a section could go only if its loss of keep-tier facts stayed inside the spread between baseline
+runs and discard kinds didn't rise beyond it. The sycophancy and misattribution guard (the
+assistant is not a source) and the expiry block (sent only when expiry is on) weren't ablated.
+LoCoMo, Mem0 protocol, guarded the final prompt.
+
+**Run-to-run variance is the finding that matters for further prompt work.** Three baseline runs
+of the same prompt on the same 40 conversations lose 31–35% of each other's keep-tier facts.
+Extraction on real conversations is that nondeterministic, so a single-section edit judged on
+this set can only show a large effect; finer prompt tuning isn't measurable this way. The fix for
+the churn is a look-up-before-write consolidation step, not prompt wording.
+
+**Removed:** the fact-text content section (verbatim tokens, one assertion per fact with its
+composite exception, no hedging), the fact-text examples, the output section (its title guidance
+moved into the schema's title field: a label, not a sentence) and the confidence bullet. About 890
+tokens, 21% of the prompt, sent on every extraction. 10.6% fewer facts stored.
+
+**Kept because removing them hurt:** each remaining section, when removed alone, measurably
+degraded extraction on the 40 conversations: more facts stored without a relation, more
+interaction-event and transient-state junk, fewer timed relations, fewer preferences.
+
+**LoCoMo:** `recall_generation`, leader-comparable (`leader_comparable: true`), Haiku 5.5 medium:
+0.7702 before, 0.7689 and 0.7721 after (two scorings), inside the ~0.7pp re-run spread. One
+measured cost, as recorded on 2026-10-22 for the variant without the four sections: cat-3
+multi-hop fell from 0.500 to 0.446 on its first scoring while the overall score held.
+
+**Not comparable to older numbers.** Since the same change, bench memory text carries each fact's
+kind word (told, inferred, imported, noted and, since later work, remembered on request and
+world), so generation numbers from these runs on aren't
+comparable to the ones above them in this file (0.7552, 0.7533, 0.7279, the dead-letter deltas)
+until the old configuration is re-baselined on current code. The 0.7702 / 0.7689 / 0.7721 arms
+were both run with kind words, so they compare with each other.
+
+**Fact categories retired.** The prompt asked the model to file every fact under one of eight
+categories, and a centroid classifier and an LLM recategorize pass maintained them. Nothing read
+the result: search discarded the filter, ranking and per-turn context never used it, the WebUI
+and export didn't show it. The one real use proposed, handling sensitive facts on shared voice
+surfaces, needs reliable labels these weren't; it needs its own design. The prompt field, the
+classifier, `[memory.embeddings] category_threshold` and `dawn-admin memory recategorize-all` are
+gone. (Preference categories, which key one value per kind of preference, are a different thing
+and stay.)
+
 ## Dead letters: don't re-propose without new evidence
 
 Each was measured or researched and lost. Reopen only with evidence that changes the reason.
@@ -86,14 +136,15 @@ Each was measured or researched and lost. Reopen only with evidence that changes
 ## What's next
 
 Extraction recall is the open problem; the candidates (per-turn extraction, speaker
-attribution) and the rest of the memory backlog are in `dawn/docs/TODO.md`.
+attribution) and the rest of the memory backlog remain open.
 
-Next is an evaluation of the extraction prompt itself: which of its rules still earn their
-tokens, judged on real conversations with LoCoMo as a guard. It should also settle whether the
-current prompt costs the ~1pp above.
+The extraction-prompt evaluation is done (above): four sections went, the rest earn their
+tokens, and run-to-run variance rules out finer prompt tuning on real conversations. The ~1pp
+question above is left open; any re-baseline now has to account for the kind words in bench
+memory text.
 
 ## Keeping this current
 
 When a benchmark number moves or a direction opens or closes, edit the section it belongs to and
-change the date. Don't add history here; that's what git and DONE.md are for. How the subsystem
+change the date. Don't add history here; that's what git is for. How the subsystem
 works: [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md).

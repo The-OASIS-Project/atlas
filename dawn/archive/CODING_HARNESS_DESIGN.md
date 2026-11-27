@@ -822,7 +822,7 @@ Both options default OFF; flip ON after smoke validates.
 | 18 | **WebUI backend** | webui_projects.c | curl + WS integration test; CSRF; rate limit |
 | 19 | **WebUI Coding popover** | www/index.html (header button), www/js/ui/projects.js, www/css/components/projects.css | Manual UI test; ui-design-architect review; matches doc-library popover pattern |
 | 20 | **End-to-end smoke** | tests/smoke_test_harness.sh, tests/fixtures/ (bundled bare repo) | file:// URL to bundled bare repo (eff-15); operator launches cbm+proxy; harness checks `code_project_import` → `cbm_search_graph` |
-| 21 | **atlas design docs** | atlas/dawn/archive/CODE_PROJECTS_DESIGN.md, atlas/dawn/archive/MCP_BRIDGE_DESIGN.md | untracked until ship (design-doc policy) |
+| 21 | **atlas design docs** | atlas/dawn/archive/CODING_HARNESS_DESIGN.md (this doc) | untracked until ship (design-doc policy) |
 
 Plus throughout: GPL header on every new file (std-L1); Doxygen on every public header API (std-L2).
 
@@ -1095,8 +1095,8 @@ Material changes from the prior plan based on the parallel review of architectur
 ## Phase 2 — branch tracking, link-local repos, rebuild, multi-project namemap, cbm sharing
 
 Phase 1 shipped clone-from-URL + single-project indexing. Live use surfaced four gaps, all
-closed in PR #20 (`df8f28e`). This section is the **as-built** record; the original plan is
-`docs/CODING_HARNESS_PHASE2_PLAN.md` (working doc, retired). Plan reviewed by
+closed in PR #20 (`df8f28e`). This section is the **as-built** record; the original plan was a
+working doc, since retired. Plan reviewed by
 architecture-reviewer + master-plan-reviewer (2026-06-14); five-agent code review applied before
 merge.
 

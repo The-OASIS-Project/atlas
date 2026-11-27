@@ -224,8 +224,8 @@ refactor) and the Python shootout harness (future model testing).**
 
 The path to closing the LoCoMo cat-3 gap is structured memory — entity
 graphs and temporal reasoning structures — which is **orthogonal** to
-ranking quality.  See `STRUCTURED_MEMORY_DESIGN.md` (TBD) for the
-follow-up direction.
+ranking quality.  That direction was taken up
+by the entity-graph work ([PHASE_2_GRAPH_RETRIEVAL.md](PHASE_2_GRAPH_RETRIEVAL.md)).
 
 ## Things We'd Try Differently
 

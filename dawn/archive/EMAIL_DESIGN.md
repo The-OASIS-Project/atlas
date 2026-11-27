@@ -670,7 +670,7 @@ Same as add form, minus auth type selector. Password field shows "leave blank to
 
 The daily-briefing use case (scheduler fires → email tool runs → LLM summarizes) drove a feature arc,
 and testing it against a real IMAP account surfaced hard libcurl constraints that shaped the read
-design. Shipped 2026-09-09 → 09-11 (dawn commits `6721296`→`1ea38f4`; see dawn `docs/DONE.md`). The
+design. Shipped 2026-09-09 → 09-11 (dawn commits `6721296`→`1ea38f4`). The
 shared header-field parsing was extracted to a pure, unit-tested leaf, **`src/tools/email_parse.c`**
 (RFC2822/INTERNALDATE dates tz-aware, FLAGS membership, quote-aware paren matcher, ENVELOPE parser,
 FETCH message iterator, RFC2047 decoder, header sanitizer; 44 tests).
@@ -760,7 +760,7 @@ can't bleed into the LLM/user context.
 
 ### Forward: GMime read-path convergence
 
-The scoped-but-unstarted attachment feature (dawn `docs/EMAIL_ATTACHMENT_DOWNLOAD_DESIGN.md`) converges
+The scoped-but-unstarted attachment feature (its design is not yet published) converges
 **both** backends' *read* path on raw RFC822 + GMime parsing, which will supersede the interim read-path
 RFC2047 decode calls and the `Content-Disposition` attachment-count heuristic — but **not** the
 recent/search ENVELOPE path (that keeps using `email_parse`). Note for that work: attachment extraction

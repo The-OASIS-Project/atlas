@@ -263,7 +263,7 @@ Target results:
 
 ## Recommended Next Steps
 
-1. **Download Q4_K_M model** (see DOWNLOAD_FASTER_MODELS.md)
+1. **Download Q4_K_M model**
 2. **Apply optimized parameters** (use command above)
 3. **Run benchmark** (`./test_llama_performance.sh`)
 4. **Verify 25+ tokens/sec** target achieved

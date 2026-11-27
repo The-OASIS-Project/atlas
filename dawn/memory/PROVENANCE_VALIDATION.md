@@ -113,7 +113,7 @@ If none of the lift criteria are met, declare provenance feature-complete as shi
 
 ### B.1 — Batch reader APIs (in new module)
 
-**Module location (Arch M4):** create `src/memory/memory_db_provenance.c` + `include/memory/memory_db_provenance.h`. Move `memory_db_facts_get_sources` and `memory_db_fact_get_source` from `memory_db.c` into the new module along with the three new sibling functions. Pre-empts `memory_db.c` line-count pressure (currently near limit per MEMORY.md) and groups the four `_get_sources` functions in one file.
+**Module location (Arch M4):** create `src/memory/memory_db_provenance.c` + `include/memory/memory_db_provenance.h`. Move `memory_db_facts_get_sources` and `memory_db_fact_get_source` from `memory_db.c` into the new module along with the three new sibling functions. Pre-empts `memory_db.c` line-count pressure (currently near limit) and groups the four `_get_sources` functions in one file.
 
 Three new functions mirroring `memory_db_facts_get_sources`:
 

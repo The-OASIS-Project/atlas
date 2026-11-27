@@ -551,7 +551,7 @@ Now the ablation measures the **marginal contribution of 2-hop on top of query-s
 
 ## References
 
-- Phase 0 design: `docs/PHASE_0_EXTRACTION_PROMPT_DRAFT.md` (untracked)
+- Phase 0 design: a working draft of the extraction prompt (untracked, since retired)
 - Phase 0 bench result: `benchmarks/bench_phase0_2026-05-13.json`
 - Phase 1A module: `src/memory/memory_graph_retrieval.{c,h}`
 - Phase 2A 1-hop diagnostic: `benchmarks/cat3_graph_reachability.py`
@@ -615,4 +615,4 @@ Now the ablation measures the **marginal contribution of 2-hop on top of query-s
 ### Post-commit
 
 - [ ] Update atlas `STATE.md` (separate atlas repo commit)
-- [ ] Update local `docs/TODO.md` (gitignored)
+- [ ] Update the local open-work list (untracked)

@@ -10,7 +10,7 @@
 
 New LLM tool that searches SearXNG for images, pre-fetches them server-side, caches them via the image store, and returns local URLs. Clients never see upstream image URLs — all images are served from DAWN's image store.
 
-This is Phase 3 of the [Unified Image Store](UNIFIED_IMAGE_STORE_DESIGN.md) plan.
+This is Phase 3 of the [Unified Image Store](https://github.com/The-OASIS-Project/dawn/blob/main/docs/UNIFIED_IMAGE_STORE_DESIGN.md) plan.
 
 ## Architecture
 

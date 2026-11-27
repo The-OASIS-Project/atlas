@@ -1,6 +1,6 @@
 # Entity Merge / User-Identity Dedup — Design
 
-**Status:** design only, not yet implemented. Untracked per project policy ("planned-but-unstarted work and working/scratch docs stay untracked").
+**Status:** shipped (May 2026; implemented in `src/memory/memory_db_alias*.c`). This is the design as written before the build; where it and the code differ, the code is right.
 
 **Date:** 2026-05-09. Authored after Phase 1 of Dynamic Context Injection closed and the live `/var/lib/dawn/auth.db` reextract surfaced persistent user-identity duplication as a per-tool-call user-visible defect.
 
@@ -823,7 +823,7 @@ These are items the design DOES NOT decide; deferred or adjacent to entity-merge
 
 8. **Reextract drops alias state — migration UX.** When the dev next runs `dawn-admin memory reextract`, the alias state is dropped along with the entities and the dev re-runs `link-user-self`. The reextract output should mention this prompt-style: "Aliases: 4 soft links dropped. Run `dawn-admin memory entity link-user-self` to rebuild." Enhancement to `memory_db_admin.c` reextract status text.
 
-9. **Atlas SYSTEM_DESIGN.md drift** — `atlas/dawn/memory/SYSTEM_DESIGN.md` §6.4 doesn't mention `canonical_id`/`is_user_self` after this lands. Update is part of Phase 3 as noted, but it's also one of the cohesion-debt items in `dawn/docs/TODO.md`. Bump that item explicitly when atlas updates ship.
+9. **Atlas SYSTEM_DESIGN.md drift** — `atlas/dawn/memory/SYSTEM_DESIGN.md` §6.4 doesn't mention `canonical_id`/`is_user_self` after this lands. Update is part of Phase 3 as noted, but it's also one of the open cohesion-debt items. Bump that item explicitly when atlas updates ship. (Since done: §6.4 now documents both columns.)
 
 10. **Operator visibility into auto-merge log volume** — once Phase 2 fires, every extraction call may produce 0–N `OLOG_INFO("memory_extraction: alias auto-merged …")` lines. For a busy multi-user deployment this could be log-noisy. Rate-limit or aggregate? Defer until a deployment surfaces it as noise.
 

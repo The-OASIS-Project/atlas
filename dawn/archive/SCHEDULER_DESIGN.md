@@ -1,6 +1,6 @@
 # Scheduled Events: Timers, Alarms, Reminders, Tasks, Briefings
 
-**Status**: ✅ Fully Implemented (2026-02-19) | Briefings added (2026-04-01) | Source-aware routing (2026-04-02) | Satellite + WebUI cross-client tested (2026-02-25)
+**Status**: ✅ Fully Implemented (2026-02-19) | Briefings added (2026-04-01) | Source-aware routing (2026-04-02) | Editing in place (`update`, 2026-08-26) | Satellite + WebUI cross-client tested (2026-02-25)
 **Unit Tests**: 94 assertions across 16 tests (`tests/test_scheduler.c`)
 **Manual Tests**: Sections 1-6 verified (daemon, voice creation, sound, dismiss/snooze, satellite overlay, WebUI notifications, cross-client sync). Briefings tested (Section 11). Notification routing tested (Section 12).
 **Key Files**: `src/core/scheduler.c`, `src/core/scheduler_db.c`, `src/tools/scheduler_tool.c`, `include/core/scheduler.h`, `common/src/audio/chime.c`
@@ -118,7 +118,7 @@ Local TTS Satellite  WebUI Toast  Tool Exec  Briefing Thread
 | `src/core/scheduler_db.c` | SQLite prepared statements, all queries | ~400 |
 | `src/core/scheduler.c` | Thread, condvar loop, fire/announce/execute, alarm sound gen | ~650 |
 | `include/tools/scheduler_tool.h` | Tool registration header | ~15 |
-| `src/tools/scheduler_tool.c` | LLM tool callback: create/list/cancel/query/snooze/dismiss | ~450 |
+| `src/tools/scheduler_tool.c` | LLM tool callback: create/list/cancel/query/snooze/dismiss (`update` added in Phase 9) | ~450 |
 
 ### Satellite (SDL UI + alarm sound)
 | File | Purpose | Est. Lines |
@@ -182,12 +182,12 @@ Local TTS Satellite  WebUI Toast  Tool Exec  Briefing Thread
 Increase `TOOL_PARAM_MAX` from 8 to 12 in `tool_registry.h` (compile-time constant, no dynamic allocation impact). This allows discrete typed parameters instead of opaque JSON, which improves LLM reliability significantly.
 
 ```c
-// Actions: create, list, cancel, query, snooze, dismiss
+// Actions: create, list, cancel, query, update, snooze, dismiss
 static const treg_param_t scheduler_params[] = {
    { .name = "action", .type = TOOL_PARAM_TYPE_ENUM, .required = true,
      .maps_to = TOOL_MAPS_TO_ACTION,
-     .enum_values = {"create", "list", "cancel", "query", "snooze", "dismiss"},
-     .enum_count = 6 },
+     .enum_values = {"create", "list", "cancel", "query", "update", "snooze", "dismiss"},
+     .enum_count = 7 },
    { .name = "details", .type = TOOL_PARAM_TYPE_STRING, .required = false,
      .maps_to = TOOL_MAPS_TO_VALUE,
      .description = "JSON: {type (timer|alarm|reminder|task|briefing), name, "
@@ -199,6 +199,8 @@ static const treg_param_t scheduler_params[] = {
 };
 // Aliases: "timer", "alarm", "reminder", "schedule"
 ```
+
+`update` (Phase 9) takes `name` or `event_id` to pick the event, plus the fields to change (`new_name`, `fire_at`, `recurrence`, …) and, for briefings, `add_steps` or `steps`. See [Phase 9](#phase-9-editing-in-place-update-2026-08-26-).
 
 **Note on `details` as JSON string**: While discrete parameters would be ideal, the scheduler needs 13+ fields across different actions. The JSON string approach keeps the parameter count at 2 (action + details). The tool callback validates all fields strictly — see Input Validation below.
 
@@ -440,6 +442,8 @@ event_retention_days = 30       # Clean up fired/cancelled/missed events after N
 | "Turn off the lights at midnight" | create: {type:"task", tool_name:"smartthings", tool_action:"disable", tool_value:"lights", fire_at:"00:00"} |
 | "What timers do I have?" | list: {type:"timer"} |
 | "Cancel the pasta timer" | cancel: {name:"pasta"} |
+| "Add the news to my morning briefing" | update: {name:"morning briefing", add_steps:[{tool_name:"search", tool_action:"news", tool_value:"top news stories"}]} |
+| "Move my morning briefing to 7:30" | update: {name:"morning briefing", fire_at:"07:30"} |
 | "Snooze for 5 minutes" | snooze: {snooze_minutes:5} |
 | "Set a timer for 10 minutes on all devices" | create: {type:"timer", duration_minutes:10, announce_all:true} |
 | "Give me a weather briefing every morning at 7" | create: {type:"briefing", name:"morning weather", fire_at:"07:00", recurrence:"daily", tool_name:"weather", tool_action:"today"} |
@@ -575,6 +579,104 @@ Routes TTS to the client that created the event instead of always playing on the
 - Cross-client delivery with `notify_all_user_sessions` config
 - Synthesize-once optimization
 - Background tab Notifications API fallback
+
+### Phase 9: Editing in Place (`update`) (2026-08-26) ✅
+
+Adds a seventh tool action, `update`, that changes an existing event without cancelling it: the
+event keeps its `event_id` and its place in the recurrence chain.
+
+**The gap that motivated it.** A user asked the assistant to add a news step to an existing
+recurring briefing. The tool had no way to do that, so the model stored a memory note (which a
+schedule never reads: a briefing runs its fixed `briefing_steps`) and told the user the briefing
+couldn't be edited. The only real path was `cancel` + `create`, re-sending every step: that changes
+the event id, and it asks the model to re-emit the whole step list faithfully, where one lapse
+silently drops a step. Separately, the `details` description already told the model that
+`event_id` "is the integer shown in 'list' output as `[id=N]`", but `list` printed no id, so a model
+that listed first still had no handle and no way to tell two same-named events apart. `list` and
+`query` now print `[id=N]` in exactly the promised form; `name` remains the fallback (first
+case-insensitive match).
+
+**One guarded primitive per edit, checked inside the transaction.** The auth_db mutex serializes
+single `scheduler_db_*` calls, but a check-then-write composed in the tool layer spans two lock
+holds. The losing interleaving: the edit reads `pending`, the fire thread marks the row fired and
+clones its *old* steps into the next occurrence, then the edit writes onto the dead row and the tool
+reports success. The next occurrence runs the old steps, and nobody is told. So the guard lives in
+the DB layer:
+
+- `scheduler_db_briefing_steps_update()` takes the lock and `BEGIN IMMEDIATE`, reads owner, status
+  and type, and refuses unless the row is the caller's, a briefing, and `pending` or `snoozed`; then
+  it builds the final list and replaces the stored steps (delete + insert) in the same transaction.
+- `scheduler_db_update_fields()` is one `UPDATE … WHERE id = ? AND user_id = ? AND status IN
+  ('pending','snoozed')` over a field mask, so "change only the time" can't clobber the name or
+  recurrence. Zero rows changed means not editable.
+
+Both return `SCHED_DB_NOT_EDITABLE` (4) when the guard fails, and the tool says the event already
+fired, is ringing or was cancelled and, if it recurs, that the next occurrence exists now and is
+the one to edit. The tool's own lookup and type checks before the call are only for clearer
+messages; they cannot produce a false success. A wrong owner reads as "not found", like `cancel`.
+
+**`add_steps` (append) and `steps` (replace).** Both exist; passing both is an error, and steps on
+a non-briefing are refused. The description steers the model to `add_steps` for anything additive:
+it is one call carrying only the new information, where replace needs list → query → resend the
+union, and models are unreliable at faithful re-emission (the same reason targeted
+`str_replace`-style edits displaced whole-file rewrites). Append skips a step identical to one
+already stored, so a retry after a timeout doesn't add it twice, and fails if the result would pass
+the 8-step cap. There is deliberately no single-step remove, edit or reorder: at most eight steps,
+`steps` replace covers removal, and the request that exposed the gap was purely additive. The reply
+reads the stored row back and lists the steps it now runs, so a replace that dropped something is
+visible to the user.
+
+**A legacy single-tool briefing.** A briefing created before the steps table holds its tool in the
+row's `tool_name`/`tool_action`/`tool_value` and no step rows. At fire time any step rows win
+outright, so a plain append would silently orphan the original tool. On the first append the
+primitive writes that tool as step 0, then the new steps after it. The legacy columns are left
+populated (harmless, since steps take precedence).
+
+**`original_time` follows `fire_at`.** The next occurrence's time of day comes from
+`original_time`, with `fire_at` only as a fallback. A model moving a daily briefing from 6 to 7
+that sent only `fire_at` would fire at 7 once and at 6 ever after. So `original_time` is not a field
+the model sets: whenever `fire_at` changes, the tool derives it (HH:MM on the owner's clock) and
+records the owner's zone in the same update.
+
+**Steps before other fields.** The step edit has the extra way to fail (the cap), so it runs first:
+"rename it and add a step" that busts the cap changes nothing and reports the cap. The two edits
+are still separate transactions. If the row stops being editable in the gap between them, the reply
+says the steps were updated and the other settings were not, never a flat failure hiding a change
+that committed.
+
+**Recurrence token checked before it is masked.** `sched_recurrence_from_str()` maps any unknown
+token to `once`, so an out-of-vocabulary value ("biweekly") would silently clear an existing
+recurrence. `update` refuses any token that maps to `once` unless it is literally `once`.
+`recurrence` and `recurrence_days` are masked independently, as permissively as `create`; their
+coherence isn't enforced.
+
+**One edit reaches every future occurrence.** When a recurring event fires,
+`schedule_next_occurrence()` inserts the next row with `scheduler_db_insert_with_step_clone()`,
+copying the steps of the row that just fired. Editing the pending row is therefore enough; no chain
+walk. A unit test pins it (edit, simulate the fire, check the next row carries the edit).
+
+**Other editable fields.** `new_name` (`name` identifies the event, so a rename needs its own key),
+`message`, `fire_at` (future, within a year), `recurrence`, `recurrence_days`, `deliver_to` (empty
+clears the fan-out), `say_aloud`, and for briefings `instructions` (replaces the summarization
+steering wholesale; empty clears it). Text is cut on a UTF-8 boundary. Each successful edit
+broadcasts `scheduler_events_changed` and wakes the scheduler thread, since `fire_at` may have moved.
+
+**No unauthenticated schedule changes over MQTT.** A tool call with no session context is an MQTT
+publish without a `session_id`, which resolves to the default voice user, so `cancel` used to let
+any publisher cancel that user's events. `create`, `cancel` and `update` now refuse a caller with no
+session context. `snooze` and `dismiss` stay reachable: they act only on an alarm already ringing,
+and a physical MQTT button must still be able to silence one. Steps added by `update` pass the same
+`tool_registry_validate_schedulable` gate as `create`.
+
+**Left out.**
+- Briefings consulting memory or preferences at fire time ("remember I want X in my briefing"):
+  a separate, larger design; `add_steps` closes the gap without it.
+- Editing one occurrence of a series (RECURRENCE-ID / EXDATE style); edits apply to the series.
+- One transaction for steps and fields together; the ordering above closes the deterministic case.
+- A unit test of the tool handler itself: the test harness links only `scheduler_db.c`, so the DB
+  primitives are covered and the handler (orchestration over them) is not.
+
+No schema change and no `dawn.toml` setting.
 
 ## Automated Tests
 

@@ -842,7 +842,7 @@ announceStateChange(state) {
 
 ## Not Implementing (Future Enhancements)
 
-- **Barge-in**: Interrupting TTS playback when user speaks. Would require keeping VAD active during playback and handling echo cancellation edge cases. See `FUTURE_WORK.md` §1 Phase 4.
+- **Barge-in**: Interrupting TTS playback when user speaks. Would require keeping VAD active during playback and handling echo cancellation edge cases. Tracked separately as future work.
 - **Browser-side wake word**: No practical library exists for arbitrary wake words in the browser. Porcupine (WASM) requires pre-trained wake words. openWakeWord has no browser runtime. Server-side Whisper remains the correct approach for DAWN's configurable AI_NAME.
 - **Dedicated VAD/ASR resources**: Uses shared resources like DAP clients.
 - **Pre-roll buffer**: 500ms circular buffer in browser to capture the start of the wake word. Low priority — Whisper handles partial wake words well.

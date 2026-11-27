@@ -1,6 +1,6 @@
 # DAWN Memory System Design
 
-**Status:** Phases 1-6.7, S4-S8 Complete - Core Memory, Decay, WebUI Viewer, Import/Export, Contacts WebUI, Entity Merge, Entity Graph, Embeddings, Injection Filter, Categorization, Temporal Scoring, Contradiction Detection, BM25 keyword channel, Fact ephemerality (expires_at), Notes/reference store + memory↔note bridge
+**Status:** Phases 1-6.7, S4-S8 Complete - Core Memory, Decay, WebUI Viewer, Import/Export, Contacts WebUI, Entity Merge, Entity Graph, Embeddings, Injection Filter, Categorization (retired October 2026), Temporal Scoring, Contradiction Detection, BM25 keyword channel, Fact ephemerality (expires_at), Notes/reference store + memory↔note bridge
 **Date:** January 2026
 **Authors:** Kris Kersey, with input from community proposals
 **Last Updated:** 2026-06-16
@@ -23,7 +23,7 @@ A comprehensive design for DAWN's persistent memory system with integrated RAG (
 - **S4 (Entity Graph):** ✅ Complete - Entities, relations, embeddings, graph search, WebUI graph tab
 - **S4b (Entity Dedup):** ✅ Complete - Existing entities fed into extraction prompt
 - **S5 (Injection Filter):** ✅ Complete - Blocklist-based filter with Unicode normalization, 118+ patterns, wired into all storage paths
-- **S6 (Fact Categorization):** ✅ Complete - 8-label taxonomy, embedding-centroid backfill, LLM recategorization, category-filtered search
+- **S6 (Fact Categorization):** ✅ Shipped, retired October 2026 (see §6.1.1) - 8-label taxonomy, embedding-centroid backfill, LLM recategorization, category-filtered search
 - **S7 (Temporal Scoring):** ✅ Complete - Time-expression parser, Gaussian decay scoring, temporal relation bounds (valid_from/valid_to)
 - **S8 (Contradiction Detection):** ✅ Complete - Relation-driven fact supersede, expanded exclusive relations (12), contradictory pairs (4), extraction prompt with 20 relation types
 - **Phases 7-11 (RAG):** ✅ Implemented — see `docs/RAG_DESIGN.md` (separate system)
@@ -624,6 +624,10 @@ CREATE INDEX idx_memory_facts_subject        ON memory_facts(subject_entity_id)
 
 #### 6.1.1 Fact category taxonomy (v34)
 
+> **Retired (October 2026).** Nothing read `memory_facts.category`, so the taxonomy, the centroid
+> classifier, recategorization and category-filtered search were removed from the code. This section
+> is kept as history; see STATE.md, "Extraction prompt ablation".
+
 `category` is one of 8 fixed labels — `personal` / `professional` / `relationships` / `health` / `interests` / `practical` / `preferences` / `general` — defined as a single source of truth in `include/memory/memory_types.h` (`MEMORY_FACT_CATEGORIES[]` + `MEMORY_FACT_CATEGORY_COUNT`). Validated in C; unknown labels are coerced to `general`. Pre-filtered at the SQL level via `memory_db_fact_search_by_category()` so hybrid scoring only sees the right slice when the LLM passes `category` to the search tool.
 
 ### 6.2 Memory Preferences Table
@@ -672,7 +676,7 @@ CREATE TABLE memory_summaries (
 CREATE INDEX idx_memory_summaries_user ON memory_summaries(user_id, created_at DESC);
 ```
 
-`embedding` (v45) is populated by `memory_embeddings_embed_and_store_summary()` at extraction time and backfilled by the recompute worker for pre-v45 rows. The v46 migration NULLs `users.embeddings_model_id` so the recompute worker picks every user up as stale and backfills the column on next boot. The summary adapter (`memory_focus_adapters.c`) hybrids keyword + cosine when this is populated; NULL rows fall back to keyword-only matching. See [SUMMARY_SEMANTIC.md](SUMMARY_SEMANTIC.md) if it exists or §11 / S9 for the surrounding workstream.
+`embedding` (v45) is populated by `memory_embeddings_embed_and_store_summary()` at extraction time and backfilled by the recompute worker for pre-v45 rows. The v46 migration NULLs `users.embeddings_model_id` so the recompute worker picks every user up as stale and backfills the column on next boot. The summary adapter (`memory_focus_adapters.c`) hybrids keyword + cosine when this is populated; NULL rows fall back to keyword-only matching. See §11 / S9 for the surrounding workstream.
 
 ### 6.4 Memory Entities Table
 
@@ -1420,6 +1424,78 @@ Deletes a specific fact by numeric ID. Requires exact ID match to prevent accide
 - **Numeric only**: Rejects non-numeric input to avoid ambiguity
 - **Ownership check**: Only deletes facts belonging to the requesting user
 
+#### 9.1.4.1 Forgetting: a forgotten fact stays forgotten (October 2026, schema v110)
+
+Deleting a fact leaves the messages that taught it, so any later extraction of them (a
+conversation not yet extracted, a voice session's save, crash recovery, `dawn-admin memory
+reextract`) learned it again. What DAWN does now is in dawn's `docs/arch/subsystems/memory.md` (the
+`memory_forgotten.c` entry). This section records why it has that shape.
+
+**Rejected: moving the conversation's extraction cursor past the forget.** It stops the fact
+coming back, and it also drops everything else said in that conversation that hasn't been
+extracted yet.
+
+**What is kept instead.** A single-fact forget, from the Memory panel or the memory tool, keeps the
+forgotten fact's text with the latest message id at the time. An extraction whose batch began at
+or before that point is checked against it; a batch that began after it is the user saying it
+again, and is stored. The text reveals nothing the conversation's own messages don't, and a record
+goes away (memory recovery's sweep) once a day has passed and none of the user's messages is from
+before the forget.
+
+**Wholesale forgets keep no content.** "Forget everything" and forgetting a conversation's
+memories leave only a message-id floor on each conversation (`conversations.extract_floor_msg_id`):
+re-extracting it from the start, as the reextract wipe does, begins after the floor. Forget
+everything also deletes the user's single-fact records. The wipe itself resets cursors to the
+floors and leaves records alone.
+
+**No cosine threshold separates a comeback from a different fact.** Calibrated on six Haiku
+extraction runs of the same 40 real conversations (bge-small): the same fact re-extracted from its
+own conversation scores p50 0.893 against itself, and only 2.4% of comebacks are word-for-word
+repeats; the nearest *different* fact from the same conversation scores p50 0.747, p95 0.885. A
+threshold of 0.92 catches 34% of comebacks while wrongly dropping 0.7% of other facts; 0.88 catches
+58% (6% wrong); 0.85 catches 73% (13% wrong). A changed value sits right in the overlap: a new
+phone number scores 0.94–0.96 against the old one, a changed count 0.93–0.96. Merged duplicates
+on a live store had a median of 0.72, so the paraphrase-dedup threshold (0.92) was the wrong tool
+in both directions. A cosine gate alone would either let most comebacks through or silently drop
+new values.
+
+**Rejected: listing the forgotten facts in the extraction prompt.** Measured on 20 forgotten facts
+over the control runs: with the list, 0 of 60 comebacks against 6 of 60 without it, but about 30%
+fewer of the conversation's other facts. Narrowing the wording to "only these specific memories,
+everything else as usual" still caught every comeback, but the kept facts agreed with the
+unlisted runs' only 18.0% of the time against a 35.8% run-to-run floor. The model treats a
+forgotten fact as a forgotten topic: forgetting one detail about a person dropped that person's
+whole thread. So extraction runs unchanged, and the check runs on what it returned.
+
+**The check as shipped.** The same text, ignoring case and spacing, is dropped outright. Returned
+facts within 0.70 cosine of a forgotten one (or all of them without embeddings) go to one call to
+the extraction model with the forgotten facts, which drops the same information reworded, keeps a
+new value or another fact about the same thing, and rewords a kept fact that still carries the
+forgotten value as history (a new value stored "replacing" the old one is stored without it). 0.70
+sits below the 5th percentile (0.76) of a fact against its own re-extraction. A forgotten fact
+that a live fact still says (a kept copy of a deleted duplicate, at 0.96 cosine or more) isn't
+checked. Measured on the control runs, every drop reviewed by hand: it caught every comeback
+(about 38 once "the same fact with more detail" counts; a strict judge saw 6) and wrongly dropped
+3 of 263 other facts (1.1%), one ambiguous conversation left out; 37 check calls across 42 runs,
+about two candidates per run. A restatement later in the same batch, after the forget, is dropped
+too; the remember tool brings it back.
+
+**When the check can't be made** (the model fails, or answers something other than the JSON asked
+for, on both tries), the facts it would have asked about are dropped and the rest of the batch is
+stored. Holding the whole batch back looked safer but met memory recovery's give-up after two
+attempts (the default), which abandons everything else the conversation said. Dropping only the
+facts in doubt fails toward forgetting, which the user asked for.
+
+**Who can make a record.** Every user forget writes one, from the panel or the memory tool;
+system deletions (expiry, decay, superseded pruning, merges, the note bridge) and the reextract
+wipe don't. A turn whose text could steer the model into forgetting is gated where the forget
+happens: `forget` is an act, so in a turn that is someone else's (an attached email, an
+unverified sender) it waits for the user. A design that wrote no record for a tool forget in a turn
+that had read framed outside text was considered; the shipped code doesn't make that distinction.
+
+Not covered: summaries and preferences (separate rows), entities, and conversation titles, which
+can still mention the request to forget.
+
 #### 9.1.5 Contact Management Actions
 
 Four actions for managing contact information linked to memory entities.
@@ -2031,7 +2107,7 @@ Phases 7-11 were implemented as a separate subsystem documented in `docs/RAG_DES
 | Memory base (extraction / retrieval)                | 1-6.7        | ✅ Complete      |
 | Entity Graph                                        | S4           | ✅ Complete      |
 | Injection Filter                                    | S5           | ✅ Complete      |
-| Categorization                                      | S6           | ✅ Complete      |
+| Categorization                                      | S6           | ✅ Shipped, retired Oct 2026 |
 | Temporal Scoring                                    | S7           | ✅ Complete      |
 | Contradiction Detection                             | S8           | ✅ Complete      |
 | Entity Merge — soft aliases + Phase 2               | 6.8          | ✅ Complete      |
@@ -2041,7 +2117,7 @@ Phases 7-11 were implemented as a separate subsystem documented in `docs/RAG_DES
 | Cat-2 Temporal Anchor (Phase 1)                     | 6.12         | ✅ Complete      |
 | Memory Provenance (A + B)                           | 6.13         | ✅ Complete      |
 | Dynamic Context Injection (Phase 1)                 | 6.14         | ✅ Complete      |
-| LLM Recategorization                                | 6.15         | ✅ Complete      |
+| LLM Recategorization                                | 6.15         | ✅ Shipped, retired Oct 2026 |
 | Phase 0 Extraction-Prompt Redesign (v47)            | parity-pre   | ✅ Complete      |
 | Phase 1A Entity-Graph Retrieval (default-on)        | parity-pre   | ✅ Complete      |
 | Phase 1 BM25 Keyword Index (v48, opt-in)            | parity-1     | ✅ Shipped       |
@@ -2492,7 +2568,7 @@ LoCoMo QA pairs fall into 5 categories. Understanding which categories are hard 
 2. ~~**No fact categorization**~~ → ✅ **Resolved in S6.** 8-label taxonomy with SQL-level pre-filtering via `memory_db_fact_search_by_category()`. LLM recategorization covers ~99.8% of existing facts.
 3. ~~**No relation temporality**~~ → ✅ **Resolved in S7.** Schema v33 adds `valid_from`/`valid_to` on `memory_relations` with exclusive-relation auto-close temporal awareness.
 4. ~~**Weak embedding model for cat-1 profile facts**~~ → ✅ **Benchmarked, ready to ship.** `bge-small-en-v1.5 int8` (32MB, ~15ms, `Xenova/bge-small-en-v1.5`) benchmarked at +7.2pp overall, +4.5pp cat-1. Drop-in swap: change `MODEL_PATH` in `memory_embed_onnx.c`, update default in `dawn.toml`. `DAWN_ONNX_MODEL` env var override available for zero-recompile switching.
-5. **Cat-3 inference questions** → Top-K=15 experiment confirms evidence IS present at ranks 11-15 (+13.4pp cat-3 at depth 15 vs 10). Cross-encoder reranker (TODO.md) is the right fix: retrieve top-20, rerank to top-10. Projected gain: +8pp overall, +13pp cat-3. LLM-in-loop synthesis or entity-profile retrieval would additionally help for the remaining ceiling after reranking.
+5. **Cat-3 inference questions** → Top-K=15 experiment confirms evidence IS present at ranks 11-15 (+13.4pp cat-3 at depth 15 vs 10). Cross-encoder reranker (an open item at the time; later tried and dropped, see [RERANKER_INVESTIGATION.md](RERANKER_INVESTIGATION.md)) is the right fix: retrieve top-20, rerank to top-10. Projected gain: +8pp overall, +13pp cat-3. LLM-in-loop synthesis or entity-profile retrieval would additionally help for the remaining ceiling after reranking.
 
 **Running benchmarks:** See `benchmarks/README.md` for dataset download instructions and usage. Both session and turn granularities supported via `--granularity` flag. Turn-level scoring supports both official and strict modes via `--turn-scoring`. Always pass `--temporal-weight 0.20` for LoCoMo.
 

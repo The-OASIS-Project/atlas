@@ -49,7 +49,7 @@ The bisect details: ran `--limit 1 --memory-pipeline --cache-dir benchmarks/snap
 - **LOW** (architecture + embedded both flagged): deleted unused single-fact `append_source_excerpt` wrapper — all production paths use the range-based form via batch fetches.
 - **LOW** (architecture): added measured-prefix-byte rationale comment near the `_Static_assert` (`277 bytes actual + 32×21 IDs + 2 closing chars = ~950 bytes against 1024-byte buffer`).
 
-Remaining LOWs (cosmetic style; pre-existing `memory_db.c` over the 2,500-line hard limit; `memory_action_search` extracted-helpers refactor) tracked in TODO.md for a follow-up pass.
+Remaining LOWs (cosmetic style; pre-existing `memory_db.c` over the 2,500-line hard limit; `memory_action_search` extracted-helpers refactor) left open for a follow-up pass.
 
 ## Phase A — Final Results
 
@@ -127,7 +127,7 @@ A code scout surfaced the same `(buf, buf_size, offset += snprintf)` truncation 
 - MEDIUM: `memory_action_recent` summaries loop now bails on `strbuf_oom` (mirrors search pattern)
 - MEDIUM: `[memory] source_budget_chars` exposed as config (deployable bench winner)
 
-Remaining MEDIUMs and LOWs (cosmetic/consistency items: error-string voice, `_sb` suffix convention, missing test for memory_context elision, etc.) tracked in TODO.md for a follow-up pass.
+Remaining MEDIUMs and LOWs (cosmetic/consistency items: error-string voice, `_sb` suffix convention, missing test for memory_context elision, etc.) left open for a follow-up pass.
 
 ## Context (historical)
 
@@ -238,7 +238,7 @@ If none of the lift criteria are met, declare provenance feature-complete as shi
 
 ### B.1 — Batch reader APIs (in new module)
 
-**Module location (Arch M4):** create `src/memory/memory_db_provenance.c` + `include/memory/memory_db_provenance.h`. Move `memory_db_facts_get_sources` and `memory_db_fact_get_source` from `memory_db.c` into the new module along with the three new sibling functions. Pre-empts `memory_db.c` line-count pressure (currently near limit per MEMORY.md) and groups the four `_get_sources` functions in one file.
+**Module location (Arch M4):** create `src/memory/memory_db_provenance.c` + `include/memory/memory_db_provenance.h`. Move `memory_db_facts_get_sources` and `memory_db_fact_get_source` from `memory_db.c` into the new module along with the three new sibling functions. Pre-empts `memory_db.c` line-count pressure (currently near limit) and groups the four `_get_sources` functions in one file.
 
 Three new functions mirroring `memory_db_facts_get_sources`:
 

@@ -2,7 +2,7 @@
 
 **Phase 1 of Dynamic Context Injection** (April-May 2026, closed 2026-05-09).
 
-This document is the historical record of Phase 1: what shipped, what didn't, the architectural decisions worth preserving, and the load-bearing invariants future contributors should preserve. Companion docs: [STATE.md](STATE.md) for current memory-subsystem posture, [CAT2_TEMPORAL.md](CAT2_TEMPORAL.md) and [EMBEDDING_UPGRADE.md](EMBEDDING_UPGRADE.md) for adjacent context.
+This document is the historical record of Phase 1: what shipped, what didn't, the architectural decisions worth preserving, and the load-bearing invariants future contributors should preserve. Three later changes built on the same engine are recorded after the Phase 1 ledger: the explicit `recall` tool (June 2026), the adapters' relevance gates (September 2026), and per-turn injection on by default (October 2026). The current as-built summary is dawn's `docs/arch/subsystems/memory.md`. Companion docs: [STATE.md](STATE.md) for current memory-subsystem posture, [CAT2_TEMPORAL.md](CAT2_TEMPORAL.md) and [EMBEDDING_UPGRADE.md](EMBEDDING_UPGRADE.md) for adjacent context.
 
 ---
 
@@ -280,11 +280,126 @@ Real-DB validation surfaced three classes of imperfection that are NOT focus-inj
 
 1. **Meta-facts in memory.** Extraction creates personal-facts entries that are interaction-pattern artifacts: `User asked 'what is the LLM?'`, `User requests news and political information from their personal assistant`, `User inquired about gold price forecasts`. Surface noise on retrieval. Tracked in [STATE.md](STATE.md) as **"Extraction-prompt audit"** short-term item. ~½ day investigation + variable fix.
 
-2. **Paraphrase duplicates.** Hash-based dedup catches identical text only; semantic paraphrases co-exist (`User has 3 children` + `Jon has 3 kids`, two `User's mother's birthday is February 16th` entries with different annotations). Tracked in [STATE.md](STATE.md) as **"Paraphrase dedup at extraction"** short-term item. ~1 day. Embedding-similarity gate before storage — if cosine > threshold (e.g., 0.92) to existing fact, merge or skip.
+2. **Paraphrase duplicates.** Hash-based dedup catches identical text only; semantic paraphrases co-exist (`User has 3 children` + `Jon has 3 kids`, two `a family member's birthday` entries with different annotations). Tracked in [STATE.md](STATE.md) as **"Paraphrase dedup at extraction"** short-term item. ~1 day. Embedding-similarity gate before storage — if cosine > threshold (e.g., 0.92) to existing fact, merge or skip. **Since shipped:** extraction-time paraphrase dedup (`src/memory/memory_candidates.c`).
 
-3. **Entity duplication.** `Jon` and `Jonathan Smith` stored as separate person entities; `user` (thing) and the canonical person entity coexist with parallel relations. User-visible at every memory tool call. **Highest-priority remaining cleanup** because it compounds across every retrieval. Tracked in [STATE.md](STATE.md) as **"Entity merge / user-identity dedup"** — promoted to top of medium-term queue 2026-05-09. ~2-3 days. Name-similarity + type-match merge pass at extraction time + retroactive merge tool exposed via `dawn-admin`.
+3. **Entity duplication.** `Jon` and `Jonathan Smith` stored as separate person entities; `user` (thing) and the canonical person entity coexist with parallel relations. User-visible at every memory tool call. **Highest-priority remaining cleanup** because it compounds across every retrieval. Tracked in [STATE.md](STATE.md) as **"Entity merge / user-identity dedup"** — promoted to top of medium-term queue 2026-05-09. ~2-3 days. Name-similarity + type-match merge pass at extraction time + retroactive merge tool exposed via `dawn-admin`. **Since shipped:** see [ENTITY_MERGE_DESIGN.md](ENTITY_MERGE_DESIGN.md).
 
 4. **Filter false-positives on documents** (separable, longstanding). Per-turn focus injection runs the injection filter against doc_chunk text every turn; technical documents containing `'system prompt'`, `'api key'`, `'base64,'`, etc. as legitimate content trigger warning chips on every turn. Tracked in [STATE.md](STATE.md) as **"Memory injection filter: weighted scoring"**. The chip surface makes this user-visible in a way it wasn't before; promotion-pressure has increased.
+
+---
+
+## Explicit recall tool (June 2026)
+
+`recall` is a read-only tool that runs the same `focus_compose()` ranking as per-turn injection, on a query the model chooses, at a larger budget, and returns the survivors grouped by source (memory facts and relations, summaries, notes and documents, calendar), each with a pointer to where the exact text lives (`document_read "<label>"`, a memory id, a calendar hint) and a "Nothing found in:" line naming the sources that returned nothing. It is additive: `memory search`, `document_search`, `document_grep` and `document_read` are unchanged.
+
+### What the baseline showed
+
+Before building, a small harness drove the live daemon over the satellite WebSocket path (real per-turn injection, real native tool loop) with 16 standing-status prompts, 13 of them needing more than one source, and read the tool calls from the daemon log. On the 13 multi-source prompts the model gathered from two or more sources once (1 of 13). Of the other twelve, five answered from the injected context alone, two made only a targeted read and five made one search; the mean was 0.54 distinct search tools per prompt, and the calendar and `document_grep` were never called.
+
+The failure was sharper than "doesn't dig deep enough": the model picked one source, often the wrong one. In one case it searched memory for an answer that lived in an uploaded PDF and told the user the document didn't exist. So `recall`'s main value is that a one-tool pick can no longer miss the source holding the answer, more than the deeper tail of results it reaches.
+
+### What moved the model, and what didn't
+
+Demoting the three search tools' descriptions to "targeted follow-ups" and describing `recall` as the first move did nothing: `recall` fired on almost no natural turns. What moved it was a routing rule in the system prompt's cached stable prefix (`SYSTEM_PROMPT_RECALL_ROUTING`, the "CONTEXT GATHERING" section: call `recall` first for what is known or how something stands; go straight to one per-source tool only when you already know which source and item hold the answer). With it, cross-source gathering on the 13 prompts went from 1 of 13 (8%) to 7 of 13 (54%), and on a repeat run 4 of 13 (31%); the difference between those runs was nondeterminism, since the only change between them was `recall`'s output footer. The single-source control prompts never called `recall`: precise fetches stayed on the precise tools. The always-on prompt tokens were held in reserve at first because they cost every turn; the measurement is what justified them.
+
+Answer completeness (a judge scoring each answer's coverage of fixed anchor facts) stayed flat within noise: 0.677 at baseline, 0.669 with the rule, 0.688 after the footer below. Two causes were found. Real: a broad gather made the model write a higher-level summary that dropped the specific facts it had just retrieved (counts, pending items). Artifact: some anchors had gone stale, so a correct current answer scored zero. The output now ends with an instruction to keep the specific facts, dates, counts and names from the gathered sources instead of summarizing loosely; on the prompt that showed the problem it recovered the dropped facts. Per-prompt tool selection swings by up to about 0.3 between single runs, which swamps a 0.02 aggregate difference: a 13-prompt, single-run eval can show behaviour change but can't resolve a small completeness change. A larger prompt set or several runs per arm is needed for that.
+
+### Limits and their reasons
+
+`[memory.recall]` overrides only how much the engine keeps, not how it ranks: `focus_compose_ex()` takes a `focus_limits_t` with `top_k`, `min_score`, `budget_bytes` and a per-item cost function, each falling back to the per-turn setting when unset. The scoring weights (`weight_semantic`, `weight_recency`, `weight_importance`, `weight_source` and the per-source weights) and the dominant-token heuristic are shared with per-turn injection. A separate budget does not mean separate ranking.
+
+| Setting | Default | Why |
+|---|---|---|
+| `top_k` | 40 | Deep but within the validated `top_k` ceiling (64). |
+| `budget_bytes` | 24576 | Deliberately not the 64 KB maximum. DAWN has no cross-encoder reranker to defend a long tail, and high-K fusion of heterogeneous sources gives diminishing then negative returns ("lost in the middle"): a longer tail dilutes the answer. |
+| `min_score` | 0.25 | Lower than per-turn injection's 0.4: a deliberate dig should surface weaker but relevant hits that the per-turn nudge suppresses. |
+| `per_source_max` | 16 | Caps each adapter before ranking so one source can't crowd out the rest. |
+
+**Invariant:** `per_source_max × MAX_FOCUS_SOURCES` must stay at or below 256, the dominant-token heuristic's pool ceiling; past it the heuristic silently switches itself off for recall calls. With `MAX_FOCUS_SOURCES` at 16, validation caps `per_source_max` at 16 (an earlier draft proposed 20, which the cap rules out).
+
+Since the September budget-packing change below, `recall` charges each item what it actually prints (`recall_format_item_bytes`: the capped line plus its pointer), not the item's full text, so `top_k` rather than the byte budget is the limit that normally binds.
+
+The tool takes one parameter, `query`. A `scope` filter and an `as_of` anchor were designed and never built: a scope filter has to restrict which adapters run, not filter the output, or most of a narrowed budget is spent on hits that are then thrown away.
+
+`recall` had been an alias of the `memory` tool; the alias was removed (the registry rejects duplicate names and aliases), and `remember` stays the memory tool's only alias.
+
+Dedup against the turn's injected items was deferred. Without it `recall`'s top hits largely repeat what per-turn injection already put in front of the model; the formatter can mark such items given the injected set, but the tool doesn't pass one yet and instead notes that some top items may already be in the turn's context. Dedup addresses budget efficiency, not the summary-flattening failure above, which is why it wasn't the completeness lever.
+
+---
+
+## Adapter relevance gates (September 2026)
+
+A live `recall` of a multi-word note title returned "Nothing found in: NOTES & DOCUMENTS" while the note existed, and its facts section listed a dozen unrelated entities. Two adapters were at fault, and fixing them gave every adapter the same shape: an item gets in when it is **named** (lexically) **or similar** (semantically, relative to its corpus).
+
+### Why two checks
+
+Corpus-relative relevance, `(cos − mean) / (1 − mean)` against the pool scored, is what the fact and document adapters already used, and it fails in two predictable places:
+
+- **Short topic queries.** Replayed over the user's 1,330 document chunks, the missing note's first chunk ranked first by cosine (0.664, against 0.567 for the best unrelated chunk), yet its relevance was 0.43, under `document_min_relevance` (0.48), so it was dropped. The longer query adding one more title word scored 0.65 and passed. Short queries are exactly the ones that fail.
+- **Long messages.** A message's embedding is diluted across everything it says. A named entity scored 0.34 relevance inside a long message, while unrelated briefing entities reached 0.36–0.48 on messages that merely contained one shared word.
+
+No relevance threshold fixes both, so a lexical check runs beside the semantic one.
+
+### Documents
+
+The document adapter had been semantic only, though the `recall` description promised hybrid search; only the `document_search` tool fused BM25 with cosine. The ranker is now shared (`document_rank`): the adapter ranks with the same fused order as `document_search`, but each candidate's `semantic_score` stays the chunk's true cosine, so documents compete with facts and entities on the same scale (passing the fused score would have reranked sources against each other without anyone measuring it). A chunk is kept when its relevance clears `document_min_relevance` or its document's **label** contains the query's content words; at most two chunks per document survive, applied after both checks and the sort, so a chunk that failed a check can't take a slot. The adapter no longer requires an embedding, so when embedding fails the label check still runs.
+
+The label rule is: at least two of the query's distinct content words appear in the label, or the query's only content word does. Words found only in a document's body don't count, so an ordinary message can't pull in every chunk that shares a term. Two alternatives were rejected:
+
+- **A raw BM25 floor.** Raw BM25 depends on each corpus's term statistics, so a floor calibrated on one user's documents doesn't transfer to anyone else's. The label rule is structural and needs no setting.
+- **Half the label's words.** Measured on 60 labels and 300 recent messages, it found one of four notes sharing a three-word name and missed a comparison note entirely. The kept rule found every label from its own title and every naming query's notes; its per-turn admissions were almost all correct, with one false positive (a "where am I located" question matching a list titled "Locations").
+
+The rule has its own short stopword list of function words. The codebase's other lists serve tuned purposes; the dominant-token list drops words under four letters, which would lose short content words such as "tax", "vet" or "ai". A word missing from the list costs little, since a match still needs two words; a content word wrongly on it would be ignored. The same word scanner, stopwords, stemming and "two words, or the only one" rule (`memory_terms`) serve documents and entities alike, with one word definition for queries and labels (runs of letters, digits and non-ASCII bytes), which also fixed underscore filenames that could never match and non-ASCII words that broke apart on the query side.
+
+### Entities
+
+The entity adapter's "vector" candidates were the most-mentioned entities, not the most similar: it loaded the top 256 canonical entities by mention count and appended them in that order until its working cap filled, then ranked only those. The in-RAM entity cache was likewise truncated by mention count, and there was no relevance gate at all. Against bge-small's roughly 0.43 cosine for unrelated text, plus the importance and source priors, those entities cleared both recall's and per-turn injection's `min_score`.
+
+Entities are now scored over the whole user's set and pass by the same two checks: **named** (the name's content words appear in the message, by the shared rule) or **similar** (relevance at or above `entity_min_relevance`, default 0.40). Calibrated on 716 real entities and 60 real messages: named queries scored the right entities 0.42–1.0, while look-alikes for the same queries sat at 0.33–0.365. The memory tool's entity search moved off its hard-coded 0.4 raw-cosine floor, which sat below the model's unrelated-text baseline, to the same measure. A pool under `EMBEDDING_RELEVANCE_MIN_POOL` (32) isn't gated.
+
+Two refinements came from a live check:
+
+- **Longest match wins.** A three-word name also "named" an unrelated entity whose only content word was one of those three. An entity whose matched words all belong to a longer named match is no longer named, though it can still count as similar.
+- **A name's threshold uses its full word count.** A three-word title with one content word was named by a message containing that one common verb. It now needs two matching words.
+
+### Summaries
+
+The summary adapter returned the top ten summaries of the last 30 days by cosine whatever the query. A summary found only semantically must now reach `summary_min_relevance`, measured against the pool actually scored; keyword matches keep their own floor, and pools under 32 aren't gated. Calibrated on 124 summaries from 30 days: relevant summaries scored 0.24–0.58 relevance, unrelated ones 0.21 or less for topical queries, so the default is 0.22. Like every `*_min_relevance`, it is corpus-relative and model-dependent, not a raw cosine.
+
+### Calendar: time-aware
+
+The calendar adapter added every occurrence from a day ago to a week ahead on every turn, then a `LIKE %query%` match that a whole sentence rarely hits. Now the range runs only when the message asks about a time or the schedule (`calendar_query_window`: today, tomorrow, this or next week, weekday and month names, "my calendar", and past forms); bare schedule words use the default window. Otherwise the adapter returns only events the message names, each event's nearest occurrence from a month back to three months ahead. This ends ambient injection of the coming week on unrelated turns, deliberately: proactive reminders are the scheduler's and the attention layer's job. The alternative, keeping ambient events per turn and suppressing them only in `recall`, would have meant passing the caller's intent to every adapter. The time signal lives in a calendar-owned, forward-looking function because the shared time parser is backward-only and other scoring callers depend on that.
+
+Titles needed their own naming rule. They are labels a user refers to by a key word, so the entity rule (two content words) missed one-word references, while a one-word overlap was far too loose: 45 of 300 real messages "named" an event, nearly all wrongly, on words like "day" or a city name. The rule kept: two distinctive title words match, or half of them including one word no other title has. Generic words (meet, call, appoint, event, session, sync, remind, task, as stems) never count, and a word several titles share (the user's own name, a franchise) doesn't name any one of them. On 305 real messages it named an event 7 times: 5 correct, 2 stem coincidences costing one calendar line each.
+
+### Pre-existing bugs found on the way
+
+- `document_search` gave a chunk found only by keyword a cosine of 0 instead of its real cosine.
+- The entity adapter looked matched entities up by display name against the canonical name, which dropped about 92% of matches on a live database; it now fetches them by id.
+- The entity cache cleared its dirty flag after reading rather than before, losing an invalidation that arrived mid-load, and deleting an entity didn't invalidate it. The cache now holds every embedded canonical entity in a few per-user slots, invalidated per user.
+
+Known limit: an entity with no current-model embedding (after a model change, before the recompute worker reaches it) isn't found by name either, because the cache holds embedded rows only.
+
+### Budget packing
+
+`recall` charged each candidate its full text (up to 4.6 KB for a document chunk) against its 24 KB budget but printed at most a 240-byte line per item, and the trim loop stopped at the first candidate that didn't fit: five document chunks used up the budget, and notes that passed the label rule never appeared. Two changes, for every caller: a caller can charge what it will show (`focus_limits_t.item_bytes`), and the loop skips a candidate that doesn't fit and keeps packing smaller ones below it; the first-ranked candidate is still always kept. Per-turn injection, which injects full text, charges full text, but it gains from the skip too: two large chunks no longer block everything ranked under them.
+
+---
+
+## Per-turn injection on by default (October 2026)
+
+`[memory.focus_injection] enabled` defaults to true. It was measured first on a copy of a real install's memory, 20 scripted turns (memory questions, follow-ups, commands and small talk), each run with injection off and on:
+
+- added context per turn: p50 about 100–130 tokens, p90 about 1,000; items are sent once per conversation, so the cost sits on first mentions;
+- retrieval time: p50 70 ms, p90 about 110 ms;
+- cloud (Claude Haiku 5.5): no cache-miss tokens added; time to first text unchanged within noise (p50 −67 ms, p90 +355 ms);
+- local llama.cpp (Qwen3.6-35B-A3B): time to first token p50 +81 ms, p90 +1.2 s, on the turns that send many items.
+
+The short-turn follow-up retry was removed in the same change. A turn of six words or fewer that found nothing used to retry with the previous question embedded in front. In the scripted runs 15 retries sent one new item between them; across production logs it fired 9 times in about 1,650 focus turns, 2 of those sending only items the conversation already showed. The previous turn's items are already in the conversation, and the retry is what pulled an earlier topic's items into an unrelated short question. The code no longer has it.
+
+Accepted with the default: an assigned satellite or the local microphone now injects, and may speak, whatever memory matches, including health or relationship facts, on a shared-room device. Sensitivity on shared surfaces needs its own design (fact categories were too unreliable to carry it and were retired); until then the upgrade note tells owners whose voice devices share a room with others to turn injection off (a global switch; there is no per-surface gate).
+
+Known precision gap: plain commands retrieve too. "What time is it" pulled 12 items and a weather question about 8 KB in the measurement runs. That is a focus precision problem, not a cost of the default.
 
 ---
 
@@ -355,7 +470,7 @@ top-level rail icon (sibling to memory) — a viewing-not-configuring surface.
 
 ## Sources
 
-- Rev 3 design doc (`dawn/docs/DYNAMIC_CONTEXT_INJECTION_DESIGN.md`) — working / scratch document, untracked per project policy. Its Phase-1 reality is captured in this atlas record and its Phase-2 sketch is folded in above; the draft is retired (removed at Phase 1 close).
+- Rev 3 design doc — working / scratch document, untracked per project policy. Its Phase-1 reality is captured in this atlas record and its Phase-2 sketch is folded in above; the draft is retired (removed at Phase 1 close).
 - Per-phase architecture-reviewer pre-dispatch reviews — caught Criticals on every phase prompt before worker dispatch (verified value across 1c, 1d, 1e, 1f, 1g-i, 1g-ii, 1h, 1i, 1j.A, 1j.B, reextract-utility). The pattern is now standard practice for any non-trivial worker dispatch in this codebase.
 - Four-agent end-of-phase reviews (architecture / embedded / security / coding-standards, plus ui-design-architect for UI-touching phases). Findings + remediation captured in commit messages.
 - Phase 1g-ii fix-pass commit — the most-comprehensive single fix-pass in the workstream (1 Critical + 7 Highs + 6 Mediums folded). Reference for the discipline of "code-review before paid validation" + "fix-pass before commit" rhythm.

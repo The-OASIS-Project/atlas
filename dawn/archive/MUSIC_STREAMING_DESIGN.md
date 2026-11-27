@@ -224,7 +224,7 @@ removal), `ota_apply.c` + `ota_apply.h` (`ssl_verify` threading + CURLcode log),
 
 ## 11. Deferred follow-ups
 
-Tracked in DAWN `docs/TODO.md` under "Music transport / flow-control — follow-ups":
+Tracked as the open item "Music transport / flow-control — follow-ups":
 
 - Extract the ~67-line pacer out of `music_stream_thread` (and shrink `webui_music.c`
   back under the size limit) — deliberately kept off the functional-fix branch so the

@@ -235,7 +235,7 @@ messaging work as a whole spans four versions:
   (§9 / §13 Phase 5).
 
 The pending briefing-row `tool_name` / `tool_action` / `tool_value`
-cleanup in `docs/TODO.md` is still open and will take its own future
+cleanup is still open and will take its own future
 version — the v51 double-booking concern from the original plan was
 resolved by landing messaging-channels as v51 cleanly and leaving that
 cleanup unscheduled.
@@ -508,7 +508,7 @@ same `echo/cmd` MQTT topic the existing path uses. No refactor of
 
 All drivers use the existing **libcurl** (REST) + **libwebsockets**
 (client mode) + **json-c** (parsing) stack — all already linked per
-[DEPENDENCIES.md](../DEPENDENCIES.md). **No new third-party messaging-
+[DEPENDENCIES.md](https://github.com/The-OASIS-Project/dawn/blob/main/DEPENDENCIES.md). **No new third-party messaging-
 client libraries.**
 
 Each driver runs on a dedicated pthread created with
@@ -831,7 +831,7 @@ The rule itself lives in code (`k_tool_call_discipline_footer`,
 `webui_auth_helpers.c:274`); it is *runtime LLM-facing* (part of what
 DAWN tells Friday), not a messaging concept.  Its canonical home is the
 **Prompt construction** section of
-[`docs/arch/subsystems/llm.md`](arch/subsystems/llm.md) (which documents
+[`docs/arch/subsystems/llm.md`](https://github.com/The-OASIS-Project/dawn/blob/main/docs/arch/subsystems/llm.md) (which documents
 the full stable-prefix/volatile-block split, context injections,
 tool-defaults stripping, and the drift-hash cache boundary); this
 paragraph is a cross-reference, not the source of truth.
@@ -840,7 +840,7 @@ paragraph is a cross-reference, not the source of truth.
 
 ## 11. Layer placement
 
-Per [ARCHITECTURE.md §"Module Dependency Hierarchy"](../ARCHITECTURE.md#module-dependency-hierarchy):
+Per [ARCHITECTURE.md §"Module Dependency Hierarchy"](https://github.com/The-OASIS-Project/dawn/blob/main/ARCHITECTURE.md#module-dependency-hierarchy):
 
 **Layer 2 (Services):**
 
@@ -852,7 +852,7 @@ Per [ARCHITECTURE.md §"Module Dependency Hierarchy"](../ARCHITECTURE.md#module-
   pre-DB rate limiter, worker drain. Depends on: logging, config,
   auth_db (via crypto_store), session manager, text_input_dispatch.
   Split across five files (the engine outgrew the 2,500-line hard
-  limit; see `docs/MESSAGING_ENGINE_SPLIT_PLAN.md`):
+  limit; the split plan was a working doc, since retired):
   `messaging_engine.c` (core — module state, init/shutdown, driver
   registry, weak/strong symbols), `_session.c` (session-slot map +
   staleness reload), `_channels.c` (channel lookup/binding/management
@@ -972,7 +972,7 @@ layer so proactive-push briefings can fail gracefully.
   values live only on the curl handle. Same pattern as the existing
   `ENV_SECRET` macro for env-var secrets (see
   [DEPENDENCIES.md §"Security note on API keys via environment
-  variables"](../DEPENDENCIES.md)).
+  variables"](https://github.com/The-OASIS-Project/dawn/blob/main/DEPENDENCIES.md#security-note-on-api-keys-via-environment-variables)).
 - `auth.db` permissions: existing daemon enforces 0600. Link codes
   live in `auth.db` and the 10-minute TTL + single-use claim is the
   primary mitigation. No schema change required.
@@ -1371,7 +1371,7 @@ model would need a descriptor rollback).
 > into core + `_session.c` / `_channels.c` / `_link.c` / `_inbound.c` behind
 > `messaging_engine_internal.h`; core is now 379 lines and every file is under
 > the 1,500-line soft limit.  Pure code movement, no behavior change (64/64 CI,
-> zero warnings).  See `docs/MESSAGING_ENGINE_SPLIT_PLAN.md`.
+> zero warnings).
 
 Phase 6 closes the management gap: today, binding a channel needs the
 `/link` flow from the chat app, and operators can't see linked
@@ -1779,7 +1779,7 @@ for the 5-min TTL → now returns FAILURE. Copilot's six valid items (best-score
 disambiguation, `before` length validation, snowflake fail-fast, three doc fixes)
 all applied. Live-verified end-to-end on a real server.
 
-**Deferred follow-ups** (`dawn/docs/TODO.md` § "Messaging: Discord Channel Read —
+**Deferred follow-ups** (open, as "Messaging: Discord Channel Read —
 Follow-ups"): Slack channel read (`conversations.list`/`.history` via the same
 neutral hooks); true per-channel permission computation in discovery (today it's
 permission-unfiltered, with a fetch-time 403 fallback); per-user channel ACL for
