@@ -1,5 +1,8 @@
 # LLM Streaming Implementation Plan
 
+**Status:** Shipped (November 2025): `src/llm/llm_streaming.c`.  
+**Current design:** [llm.md](https://github.com/The-OASIS-Project/dawn/blob/main/docs/arch/subsystems/llm.md)
+
 ## Overview
 
 Implement Server-Sent Events (SSE) streaming for all LLM providers (OpenAI, Claude, llama.cpp) to enable real-time token-by-token response delivery and immediate text-to-speech output.
@@ -686,7 +689,7 @@ flush_tts_buffer(&tts_buffer);
 1. **Parallel Streaming:** Stream to both TTS and display simultaneously
 2. **Adaptive Buffering:** Adjust buffer size based on network conditions
 3. **Resume on Disconnect:** Use Claude's continuation feature
-4. **Streaming Commands:** Parse commands as they arrive, execute early
+4. **Streaming Commands:** Parse commands as they arrive, execute early (dropped: text-parsed commands are gone; native tool calls only)
 5. **Token Usage Tracking:** Real-time token count display
 
 ---

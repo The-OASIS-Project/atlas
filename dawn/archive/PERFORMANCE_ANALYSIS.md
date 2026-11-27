@@ -2,7 +2,7 @@
 
 **Date:** 2025-11-21
 **Hardware:** NVIDIA Jetson Orin
-**Status:** Post-GPU Optimization, Pre-Local LLM Integration
+**Status:** Point-in-time analysis (post-GPU optimization, before local LLM integration). Current latency figures: [ARCHITECTURE.md § Performance Considerations](https://github.com/The-OASIS-Project/dawn/blob/main/ARCHITECTURE.md#performance-considerations).
 
 ---
 

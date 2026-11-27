@@ -1,5 +1,7 @@
 # DAWN WebUI Design Document
 
+**Status:** Shipped (December 2025): `src/webui/`, `www/`.
+
 ## Overview
 
 This document describes the design for DAWN's web-based user interface, enabling browser-based

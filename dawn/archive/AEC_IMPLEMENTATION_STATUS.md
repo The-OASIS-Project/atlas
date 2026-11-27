@@ -2,7 +2,9 @@
 
 ## Current State: WORKING - Native 48kHz Architecture
 
-**Last Updated:** December 1, 2024
+**Last Updated:** December 1, 2025
+
+**Status:** Shipped (December 2025); a snapshot of that work. The overview is [AEC_IMPLEMENTATION_GUIDE.md](AEC_IMPLEMENTATION_GUIDE.md).
 
 ## Architecture Overview
 
@@ -79,7 +81,7 @@ TTS Output (22050Hz Piper) ─────────────────�
 
 The system enforces `CAPTURE_RATE == AEC_SAMPLE_RATE` at compile time in `audio_capture_thread.c` to prevent architecture mismatches.
 
-## Test Results (December 1, 2024)
+## Test Results (December 1, 2025)
 
 ### Echo Attenuation Performance
 

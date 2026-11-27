@@ -1,5 +1,8 @@
 # WebUI Vision Support Design
 
+**Status:** Shipped; images now go through the image store rather than inline base64.  
+**Current design:** [vision-documents.md](https://github.com/The-OASIS-Project/dawn/blob/main/docs/arch/subsystems/vision-documents.md)
+
 ## Overview
 
 This document describes the design for adding vision/image support to DAWN's WebUI, enabling users to share images for AI analysis similar to ChatGPT's image upload feature.
@@ -297,7 +300,7 @@ Followed by:
 
 ## Configuration
 
-### TOML Settings (future)
+### TOML Settings (future; since shipped as `[vision]`, with different keys)
 
 ```toml
 [webui]

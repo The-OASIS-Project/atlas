@@ -1,5 +1,7 @@
 # AEC Delay Calibration Design
 
+**Status:** Shipped (December 2025): `src/audio/aec_calibration.c`, run on the boot greeting.
+
 ## Overview
 
 Automatic acoustic delay calibration using the boot greeting TTS to measure the actual speaker-to-microphone delay for optimal AEC performance.

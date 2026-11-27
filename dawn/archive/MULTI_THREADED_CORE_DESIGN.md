@@ -2,7 +2,7 @@
 
 > **ARCHIVED** — This design document is fully implemented and superseded.
 >
-> - **Phases 1-4** (session manager, worker pool, per-session history, robustness/metrics): All complete. The implementation lives in `src/core/session_manager.c`, `src/core/worker_pool.c`, `src/network/accept_thread.c`, and `src/core/dawn_metrics.c`.
+> - **Phases 1-4** (session manager, worker pool, per-session history, robustness/metrics): All complete. The implementation lives in `src/core/session_manager.c` (with per-session metrics), `src/core/worker_pool.c` and `src/ui/metrics.c`; the DAP1 accept thread (`src/network/accept_thread.c`) was removed with DAP1 in February 2026.
 > - **Phase 5** (DAP2 protocol): Complete, but the actual implementation diverged significantly from this document. The binary protocol with CRC-16 headers and ADPCM audio described here was replaced by JSON-over-WebSocket with Opus audio streaming. See [DAP2_DESIGN.md](DAP2_DESIGN.md) for the current protocol specification.
 > - **Phase 6** (WebSocket/WebUI): Complete. Implemented using libwebsockets on the same port as DAP2 satellites. See [WEBUI_DESIGN.md](WEBUI_DESIGN.md) for the current architecture.
 > - **DAP1 references** in this document are obsolete — DAP1 has been removed entirely.

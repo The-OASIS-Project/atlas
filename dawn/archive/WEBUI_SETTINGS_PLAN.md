@@ -1,4 +1,6 @@
 > **STATUS: COMPLETE** - Archived 2025-12-25
+>
+> Current design: [CONFIGURATION_GUIDE.md](https://github.com/The-OASIS-Project/dawn/blob/main/docs/CONFIGURATION_GUIDE.md) (the panel's schema is `www/js/ui/settings/schema.js`).
 
 # WebUI Settings Panel Implementation Plan
 

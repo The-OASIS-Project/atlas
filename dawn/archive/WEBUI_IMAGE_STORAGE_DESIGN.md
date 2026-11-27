@@ -1,5 +1,8 @@
 # WebUI Image Storage Design
 
+**Status:** Shipped (2026-01-22, images as SQLite BLOBs); later replaced by the filesystem image store.  
+**Current design:** [UNIFIED_IMAGE_STORE_DESIGN.md](https://github.com/The-OASIS-Project/dawn/blob/main/docs/UNIFIED_IMAGE_STORE_DESIGN.md)
+
 ## Problem Statement
 
 Images in conversation history are stored inline as base64 data URIs (`[IMAGE:data:image/jpeg;base64,...]`). This causes:
@@ -434,7 +437,7 @@ For user-initiated deletion.
 2. Upload to storage, replace with IDs
 3. Only if storage savings needed
 
-### Phase 4: Deprecate Inline (Future)
+### Phase 4: Deprecate Inline (Future; since shipped: `[IMAGE:data:` markers are read as legacy only)
 1. Remove inline image support from new code
 2. Legacy messages still work (read-only)
 

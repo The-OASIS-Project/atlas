@@ -1,4 +1,6 @@
 > **STATUS: COMPLETE** - Archived 2025-12-25
+>
+> Current design: [command-processing.md](https://github.com/The-OASIS-Project/dawn/blob/main/docs/arch/command-processing.md). Since 2026-08-19 native tool calling is the only tool transport; `<command>` tags are gone.
 
 # Native Tool/Function Calling Implementation Plan
 

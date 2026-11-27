@@ -1,5 +1,8 @@
 # llama-server Optimization for DAWN
 
+**Status:** Historical tuning notes for an early Qwen3-4B llama-server setup.  
+**Current design:** presets and tuning in [services/llama-server/README.md](https://github.com/The-OASIS-Project/dawn/blob/main/services/llama-server/README.md).
+
 ## Current Configuration Analysis
 
 **Your current command:**

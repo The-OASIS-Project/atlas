@@ -4,6 +4,8 @@
 
 **Last Updated:** March 2026
 
+**Status:** Shipped (2026-02-28): `src/audio/plex_client.c`, `[music.plex]`.
+
 ---
 
 ## Overview

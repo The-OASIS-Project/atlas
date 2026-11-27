@@ -1,5 +1,7 @@
 # LLM API Client-Side Rate Limiter
 
+**Status:** Shipped (2026-03-04): `src/llm/llm_rate_limit.c`, `[llm] rate_limit_enabled` / `rate_limit_rpm` (default 40).
+
 ## Context
 
 The Claude API has a 50 RPM limit. DAWN's tool iteration loop fires up to 5 API calls per user request with zero delay between them. Multiple concurrent sessions (WebUI, mic, satellites) compound this. Once we hit 429 it's too late — we need proactive throttling to stay under the limit.

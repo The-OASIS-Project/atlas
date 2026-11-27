@@ -1,6 +1,6 @@
 # Reranker Workstream — Dominant-Token Heuristic
 
-**Status**: shipped 2026-05-13 (commit `0e9d5c3` and friends).  Three sub-phases ran same-day: Phase A diagnostic + Phase B-i Python prototype + Phase B-ii C implementation + review-fix pass.  18/18 unanimous bench across all three providers (anthropic / openai / local).  Total spend ~$1.08 paid, agent ~8 hours.
+**Status**: shipped 2026-05-13 (commit `7bd96a19` and friends).  Three sub-phases ran same-day: Phase A diagnostic + Phase B-i Python prototype + Phase B-ii C implementation + review-fix pass.  18/18 unanimous bench across all three providers (anthropic / openai / local).  Total spend ~$1.08 paid, agent ~8 hours.
 
 **Motivation**: The cross-encoder reranker workstream sat in the open backlog and `STATE.md`'s "next session" callout as Feature 2 from the EMBEDDING_UPGRADE plan, motivated as the structural fix for cosine over-inclusion on dominant tokens (e.g., "mother" pulling in birthday context for Mother's Day queries).  The prior reranker investigation (atlas/dawn/memory/RERANKER_INVESTIGATION.md) was reverted with a clear verdict — ms-marco doesn't transfer to conversational data, latency dominates voice-mode budget, multi-signal hybrid beats reranker-on-retrieval by 19pp on LoCoMo.
 
@@ -267,13 +267,13 @@ The heuristic is a clean win against the cross-encoder for this pathology: zero 
 
 | File | Role | LOC |
 |---|---|---|
-| `include/memory/focus_dominant_token.h` | Public API contract | ~105 |
-| `src/memory/focus_dominant_token.c` | Tokenizer + dominance detector + penalty application | ~270 |
+| `include/memory/focus_dominant_token.h` (now `include/core/focus/`) | Public API contract | ~105 |
+| `src/memory/focus_dominant_token.c` (now `src/core/focus/`) | Tokenizer + dominance detector + penalty application | ~270 |
 | `tests/test_focus_dominant_token.c` | Unity unit tests (13 cases) | ~370 |
 
 ### Pipeline integration
 
-Hook lives between adapter filter/cap and ranking in `focus_compose()` (`src/memory/focus_source.c:405-426`):
+Hook lives between adapter filter/cap and ranking in `focus_compose()` (`src/memory/focus_source.c:405-426`, now `src/core/focus/focus_source.c`):
 
 ```c
 if (pool_count == 0) {

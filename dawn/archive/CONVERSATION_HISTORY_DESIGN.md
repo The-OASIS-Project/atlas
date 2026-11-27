@@ -290,7 +290,7 @@ Messages are persisted automatically during chat:
 - [x] Auto-generate titles from first message
 
 ### Phase 3: Enhancements (Future)
-- [ ] Conversation export
+- [x] Conversation export (since shipped: [CONVERSATION_EXPORT_DESIGN.md](CONVERSATION_EXPORT_DESIGN.md))
 - [x] Pagination for long history
 - [ ] Auto-cleanup of old conversations
 

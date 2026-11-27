@@ -1,5 +1,7 @@
 # WebUI Aesthetic Overhaul - "Stark-Grade" Implementation Plan
 
+**Status:** Shipped (December 2025).
+
 ## Goal
 
 Convert WebUI from "pretty demo" to "operational instrument":

@@ -2,7 +2,7 @@
 
 **Document Version:** 1.0
 **Date:** November 18, 2025
-**Status:** Architecture Design - Pending Review
+**Status:** Superseded before it was built by [PHASE_2_3_REVISED_PLAN.md](PHASE_2_3_REVISED_PLAN.md); Silero VAD and chunking shipped in November 2025 as recorded in [PHASE_2_3_FINAL_DECISIONS.md](PHASE_2_3_FINAL_DECISIONS.md).
 
 ---
 

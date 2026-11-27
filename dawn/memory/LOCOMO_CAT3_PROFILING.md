@@ -534,9 +534,9 @@ Published numbers from leader systems:
 - MemMachine: 91.7%
 - Hindsight+TEMPR: 89.6%
 
-DAWN memory-pipeline: 74.2% overall, 64.6% cat-3.
+DAWN memory-pipeline: 74.2% overall, 64.6% cat-3 (`recall_reach`, not leader-comparable; see below).
 
-That's **~17–28pp behind**. The gap is not just methodology — even after
+That's **~17–28pp below their published numbers**, on a different and more generous metric. The gap is not just methodology — even after
 the apples-to-apples shift to extracted-memory retrieval, real ground
 remains. Important: ByteRover/MemMachine numbers are almost certainly
 **generate-and-judge** (run the LLM end-to-end on retrieved material,

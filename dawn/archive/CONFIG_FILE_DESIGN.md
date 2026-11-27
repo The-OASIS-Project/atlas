@@ -1,5 +1,8 @@
 # DAWN Configuration File System Design
 
+**Status:** Shipped (December 2025).  
+**Current design:** [CONFIGURATION_GUIDE.md](https://github.com/The-OASIS-Project/dawn/blob/main/docs/CONFIGURATION_GUIDE.md) and [ARCHITECTURE.md § Configuration Architecture](https://github.com/The-OASIS-Project/dawn/blob/main/ARCHITECTURE.md#configuration-architecture).
+
 ## Overview
 
 This document describes the design for a TOML-based configuration file system for DAWN. The goal is to provide a user-friendly way to configure the voice assistant without modifying source code or using complex command-line arguments.

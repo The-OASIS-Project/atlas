@@ -1,5 +1,7 @@
 # VAD Implementation Notes
 
+**Status:** Shipped (November 2025): `common/src/asr/vad_silero.c` with `silero_vad_16k_op15.onnx`.
+
 ## Week 1 Day 1 Completion Summary (Nov 19, 2025)
 
 ### Model Selection (Empirical Testing)

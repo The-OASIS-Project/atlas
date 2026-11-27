@@ -1,7 +1,7 @@
 # Conversation Export to JSON — Design Document
 
 **Created**: March 3, 2026
-**Status**: Reviewed — Architecture + UI approved with revisions
+**Status**: Shipped (2026-03-03): `www/js/ui/export.js`
 
 ---
 

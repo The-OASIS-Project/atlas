@@ -1,6 +1,6 @@
 # Voice-Session Prompt Directives
 
-**Status:** Shipped July 11, 2026 (DAWN, pending commit — 17 files). Live-verified in the browser across every voice/text + TTS toggle combination.
+**Status:** Shipped July 11, 2026 (DAWN `8f273df6`). Live-verified in the browser across every voice/text + TTS toggle combination.
 
 Guidance-injection feature that tells the LLM, *only on voice surfaces*, how to shape its output for speech and how to interpret speech-transcribed input — without hard word/sentence caps. Three global, WebUI-editable directives, each with a compile-time built-in default.
 

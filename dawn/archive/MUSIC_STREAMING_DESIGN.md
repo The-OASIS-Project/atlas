@@ -228,12 +228,13 @@ Tracked as the open item "Music transport / flow-control — follow-ups":
 
 - Extract the ~67-line pacer out of `music_stream_thread` (and shrink `webui_music.c`
   back under the size limit) — deliberately kept off the functional-fix branch so the
-  timing-sensitive refactor stays independently bisectable.
+  timing-sensitive refactor stays independently bisectable. (Since done: the stream thread moved to
+  `src/audio/music_player.c` with the shared music player.)
 - Co-locate the ring-depth ↔ TTS-resampler-burst constant so the coupling isn't
   comment-only.
 - Two narrow browser worker edge cases (post-clear frame during decoder re-init; a
   redundant double 0-report on flush).
 - Remove now-dead symbols (`webui_get_queue_fill_pct`; client-unused
-  `WS_BIN_MUSIC_DATA` constants).
+  `WS_BIN_MUSIC_DATA` constants). (`webui_get_queue_fill_pct` since removed.)
 - A narrow, pre-existing main-thread-handler vs music-server race on `conn->music_state`
   *creation* (distinct from the freed-state UAF fixed here; pointer-atomic on aarch64).

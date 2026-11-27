@@ -1,4 +1,6 @@
 > **STATUS: COMPLETE** - Archived 2025-12-25
+>
+> Current design: [CONFIGURATION_GUIDE.md](https://github.com/The-OASIS-Project/dawn/blob/main/docs/CONFIGURATION_GUIDE.md).
 
 # Phase 1: DAWN Config System Core Infrastructure
 

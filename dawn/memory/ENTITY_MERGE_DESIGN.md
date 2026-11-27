@@ -15,8 +15,8 @@ The memory subsystem treats different surface forms of the same real-world entit
 | 1162 | `user` | thing | `user` | 292 | 292 |
 | 1230 | `Jon` | thing | `jon` | 28 | 59 |
 | 1406 | `Jonathan Smith` | person | `jonathan smith` | 21 | 45 |
-| 1735 | `kerseyfabrications` | thing | `kerseyfabrications` | 1 | — |
-| 1747 | `kerseyfabrications@gmail.com` | thing | `kerseyfabrications@gmail.com` | 1 | — |
+| 1735 | `exampleuser` | thing | `exampleuser` | 1 | — |
+| 1747 | `exampleuser@example.com` | thing | `exampleuser@example.com` | 1 | — |
 
 All five refer to the same person. Consequences observed in production:
 
@@ -405,10 +405,10 @@ A new admin command `dawn-admin memory entity link-user-self [--username <u>] [-
    Auto-merged (composite ≥ 0.90):
      1230 'Jon' (thing)              → composite 0.91 (substring + works_at-overlap + user_self_bonus)
      1162 'user' (thing)              → composite 0.95 (email_is overlap + 292-mention authority + user_self_bonus)
-     1747 'kerseyfabrications@gmail.com' (thing) → composite 0.92 (email_is exclusive-relation match + user_self_bonus)
+     1747 'exampleuser@example.com' (thing) → composite 0.92 (email_is exclusive-relation match + user_self_bonus)
 
    Queued for review (0.70 ≤ composite < 0.90):
-     1735 'kerseyfabrications' (thing) → composite 0.78 (substring + lacks exclusive-relation evidence)
+     1735 'exampleuser' (thing) → composite 0.78 (substring + lacks exclusive-relation evidence)
 
    Below threshold (no action):
      (none)
@@ -732,7 +732,7 @@ Detailed in §14 Phase 2. The wire protocol matches existing `dawn-admin` patter
 - Binary payload ≤240 bytes per message, fits within the 256-byte cap.
 - Status responses use `ADMIN_MSG_MEMORY_ENTITY_*_STATUS` and stream over the existing detached-thread pattern from `memory_db_admin.c`.
 
-The authoritative subcommand signatures live in §14. The implementation lands in a new `src/memory/memory_db_admin.c` extension (`memory_db_admin_entity_*`) and a new `dawn-admin/cmd_memory_entity.c` for the client side.
+The authoritative subcommand signatures live in §14. The implementation lands in a new `src/memory/memory_db_admin.c` extension (`memory_db_admin_entity_*`) and a new `dawn-admin/cmd_memory_entity.c` for the client side (as built: server handlers in `src/auth/admin_socket_memory_entity.c`, client in `dawn-admin/main.c`).
 
 ---
 

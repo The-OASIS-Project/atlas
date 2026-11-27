@@ -1,5 +1,8 @@
 # Dynamic Command Tags Generation Plan
 
+**Status:** Shipped (2026-02-01, `611e8915`); later removed with the whole `<command>` tag transport (2026-08-19, `6e856c00`).  
+**Current design:** native tool calling is the only way a model calls a tool; see [command-processing.md](https://github.com/The-OASIS-Project/dawn/blob/main/docs/arch/command-processing.md).
+
 ## Goal
 
 Eliminate hard-coded `LEGACY_RULES_*` strings and generate `<command>` tag instructions dynamically from the tool_registry, just like we do for native tool calling.

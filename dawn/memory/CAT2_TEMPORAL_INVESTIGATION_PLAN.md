@@ -1,7 +1,7 @@
 # Cat-2 Temporal Extraction — Investigation Plan
 
-**Status:** working doc, untracked. Do not commit until investigation produces
-a concrete fix plan that's been turned into a design doc.
+**Status:** investigation done; results and the shipped fixes are in
+[CAT2_TEMPORAL.md](CAT2_TEMPORAL.md). Kept as the reusable procedure.
 
 **Owner:** next session. Self-contained — does not depend on the in-progress
 sweep work continuing.

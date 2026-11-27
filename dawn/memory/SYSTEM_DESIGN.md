@@ -577,7 +577,7 @@ Convention notes:
 - All "source_*" provenance columns (added v40 / extended v42 in Phase B) point back into `conversations` / `messages` so retrieval can render the original utterance — see [PROVENANCE.md](PROVENANCE.md).
 - v43-v46 add the entity-alias / user-identity / summary-embedding workstream on top of the v33-v42 base. See §6.4 (entities `canonical_id` + `is_user_self`), §6.4.1-§6.4.2 (alias audit log + review-band proposals), §6.3 (`memory_summaries.embedding` BLOB), §6.9 (users `real_name` / `preferred_address` / `identity_aliases`).
 - **v47** adds `memory_facts.subject_entity_id` — a hard FK from each fact to the entity it concerns (Phase 0 extraction-prompt redesign, May 2026; see §6.1). Nullable during transition; backfilled from linked relations on first boot at v47.
-- **v48** adds the `memory_facts_fts` FTS5 virtual table — a contentless BM25 keyword index over Porter2-stemmed fact text (Phase 1 of the Mem0 architectural parity plan, May 2026; see §6.11 and §9.1.1 Search Strategy). Backfilled at migration time; tracked under `[memory] bm25_enabled` (default `false` until Phase 1 is bench-validated end-to-end).
+- **v48** adds the `memory_facts_fts` FTS5 virtual table — a contentless BM25 keyword index over Porter2-stemmed fact text (Phase 1 of the Mem0 architectural parity plan, May 2026; see §6.11 and §9.1.1 Search Strategy). Backfilled at migration time; tracked under `[memory] bm25_enabled` (default `false` until Phase 1 is bench-validated end-to-end). As built: `bm25_enabled` is retired; BM25 is always on.
 
 ### 6.1 Memory Facts Table
 
@@ -620,7 +620,7 @@ CREATE INDEX idx_memory_facts_subject        ON memory_facts(subject_entity_id)
 
 **`expires_at` (v58)** adds fact ephemerality. NULL = durable (the default). When set, a non-mutating retrieval guard hides the fact once `now >= expires_at`, and the nightly maintenance job hard-prunes it after a grace window. Distinct from `memory_relations.valid_to` (which bounds a relation's validity interval, not a fact's lifetime).
 
-**`note_doc_id` (v61)** is the memory→note bridge pointer (FK to `documents(id)`, `ON DELETE SET NULL`). When set, the fact is a thin "gloss" breadcrumb — its `fact_text` is a self-directing directive ("…titled 'X', retrieve verbatim with document_read") — while the canonical note text lives only in the notes/reference store (`documents` + `document_chunks_fts`, see §6.10). A semantic hit on the gloss resolves to the verbatim note via this id. Gloss facts stay in the embedding cache (retrievable) but are exempt from paraphrase-dedup, find-duplicates, prune, decay, and pattern-delete. See `memory_note_bridge.c` / `memory_note_guard.c` (§12).
+**`note_doc_id` (v61)** is the memory→note bridge pointer (FK to `documents(id)`, `ON DELETE SET NULL`). When set, the fact is a thin "gloss" breadcrumb — its `fact_text` is a self-directing directive ("…titled 'X', retrieve verbatim with document_read") — while the canonical note text lives only in the notes/reference store (`documents` + `document_chunks_fts`, see §6.12). A semantic hit on the gloss resolves to the verbatim note via this id. Gloss facts stay in the embedding cache (retrievable) but are exempt from paraphrase-dedup, find-duplicates, prune, decay, and pattern-delete. See `memory_note_bridge.c` / `memory_note_guard.c` (§12).
 
 #### 6.1.1 Fact category taxonomy (v34)
 
@@ -989,6 +989,8 @@ Unlike `memory_facts_fts` (single `fact_stems` column), `document_chunks_fts` ca
 
 ## 7. Configuration
 
+> **As built (2026-11).** The keys below are the original design; the live set is in dawn's `dawn.toml.example`. The main differences: the extraction model is `[memory] extraction_provider` / `extraction_model` (no `[memory.extraction]` table) and there is no `session_timeout_minutes` (`conversation_idle_timeout_min`); `[memory.embeddings]` blends with `keyword_weight` / `vector_weight` (defaults 0.3 / 0.7), its keyword side is BM25, not LIKE, and the default provider is ONNX with bge-small-en-v1.5-int8; RAG settings live under `[documents]`, not `[rag]` (`src/config/config_parser.c`, `src/config/config_defaults.c`).
+
 ### 7.1 dawn.toml Memory Section
 
 ```toml
@@ -1267,6 +1269,8 @@ The LLM translates natural language to these parameters: "last Thursday" → `ti
 
 The BM25 path is opt-in in v1 because it shipped as a documented experiment ahead of full end-to-end bench-validation under the leader-comparable protocol; expected to default-on once Phase 1 of the Mem0 parity plan is closed. The Phase 1A entity-graph grounding is default-on — see [STATE.md](STATE.md) for the current leader-comparable baseline and the headline-number policy.
 
+> **As built (2026-11).** The `category` parameter and step 1 are gone with fact categories (§6.1.1); BM25 is the only keyword channel (`bm25_enabled` retired, the LIKE path removed); graph candidates are scored against the query (`memory_embeddings_rescore_against_query`, [PHASE_2_GRAPH_RETRIEVAL.md](PHASE_2_GRAPH_RETRIEVAL.md)), not given the flat `entity_grounding_bonus`. The action set is 13: the 11 above plus `list_merged` and `restore` (`src/tools/memory_tool.c`). Results use one compact layout (`Memories:` / `Preferences:` / `Conversation summaries:`), not the format below, and step 8 reads three provenance readers: `memory_db_prefs_get_sources` was removed (`src/memory/memory_callback.c`).
+
 **Search Response Format** (text, not JSON — the LLM reads it directly):
 
 ```
@@ -1356,6 +1360,8 @@ Handles time-based queries when the user wants to see what's been learned recent
 | `sort` | `"newest"` (default) / `"oldest"` | Ordering within the window. `"oldest"` is what makes "find my earliest memory" answerable (every pre-Bundle-3 SELECT was DESC-only). |
 | `before` | time period string, default unset | Upper bound — restrict to entries older than `before` ago. Combine with `query` to bracket a window in the past. |
 | `category` | enum | Same 8-label taxonomy as `search` — pre-filters facts at SQL level. |
+
+> **Retired (October 2026).** `recent` no longer takes `category`; see §6.1.1.
 
 **Supported time-period units** (`parse_time_period()` in `include/tools/time_utils.h`):
 
@@ -1578,6 +1584,8 @@ Entity graph context is automatically appended to memory search results — it i
 #### 9.1.8 Tool Descriptor (canonical source)
 
 The pre-Bundle-3 prompt-addition block has been retired — DAWN now ships native function-calling schemas via the tool registry, and the canonical descriptor lives in `src/tools/memory_tool.c` (`memory_params[]`). The registry generates per-provider schemas (OpenAI tool_calls, Claude tool_use, native local-LLM formats) from a single struct. The schema includes the 11 params documented in §9.1.1-§9.1.6 plus the action enum. The legacy `<command>` tag fallback is still wired through `text_to_command_nuevo.c` for local models that don't speak any function-calling dialect — it parses the same JSON shape.
+
+> **As built (2026-11).** `memory_params[]` now has 17 parameters plus `action`, and the `<command>` fallback is gone: native tool calls are the only way a model calls a tool.
 
 The descriptor itself encodes generic *principles* (e.g., "`query` is a window bound, sort orders within the window") rather than baked-in recipes — refined post-Bundle-3 after live testing surfaced the LLM picking wrong windows when the descriptor showed only example values.
 
@@ -1913,7 +1921,7 @@ Made conversation summaries usefully retrievable per-turn context. Three steps s
 - [x] **Step 1 — extraction prompt bump**: summary instruction from "1-2 sentence" to "3-5 sentences, ~1500 chars covering topics / key parameters / decisions / outcomes." New summaries land ~850 chars vs old ~287 p90.
 - [x] **Step 2 — `dawn-admin memory summarize-missing`** (opcode `ADMIN_MSG_MEMORY_SUMMARIZE_MISSING = 0x90`): new module `src/memory/memory_summarize_missing.c` runs the canonical extraction prompt per conversation and stores summary only; shared image-strip + history-load helpers extracted to new `src/memory/memory_history_loader.c` so the new worker reuses recovery's logic. `MEMORY_EXTRACTION_PROMPT_TEMPLATE` promoted to `extern const char *` so backfill and live extraction share one source of truth. `SUMMARIZE_HARD_CAP = 1000` bounds admin-driven LLM spend.
 - [x] **Step 3 — semantic summary search**: schema v45 adds `memory_summaries.embedding BLOB`; v46 NULLs `users.embeddings_model_id` so the recompute worker treats every user as stale and backfills on next boot. `memory_db_summary_search_semantic` runs a two-pass locked scan (pass 1 reads `(id, embedding)` only and ranks survivors via min-heap, top-K capped at `MEMORY_SUMMARY_SEMANTIC_TOPK_CAP = 16` for stack safety; pass 2 fetches full rows for survivors only). `memory_embeddings_embed_and_store_summary()` wires embed-at-create in both the live extractor and the summarize-missing backfill worker. Hybrid `summary_adapter` (`memory_focus_adapters.c`) merges keyword + semantic by summary id and re-ranks by max-score.
-- [x] **Default tuning**: `focus_injection.top_k 8 → 12`, `source_weights.memory_summary 0.7 → 1.0`, `weight_recency` stays at 0.15 pending re-bench with summary-relevant probe (open tension documented in `config_defaults.c`).
+- [x] **Default tuning**: `focus_injection.top_k 8 → 12`, `source_weights.memory_summary 0.7 → 1.0`, `weight_recency` stays at 0.15 pending re-bench with summary-relevant probe (open tension documented in `config_defaults.c`). As built: the 2026-05-13 re-bench set it to 0.30 ([PHASE_1J_TUNING_LOG.md](PHASE_1J_TUNING_LOG.md)).
 - [x] **Memory-tool double-dip mitigation**: two-sentence nudge in the `--- TURN CONTEXT ---` open framing (`prompt_compose.c`) telling the LLM the focus block already contains its top hits; phrased as a preference, not a prohibition.
 - [x] **Folded in**: paraphrase dedup gate at extraction (cosine ≥ 0.92 bumps existing fact's confidence + extends provenance); meta-fact extraction rule rejects "User asked X" / "User inquired Y" / "User requested Z" phrasings; `memory_db_facts_delete_by_patterns` + `cleanup-meta-facts` admin command; provenance-extend semantics in `memory_db_provenance.c` (same-conv widen / no-prov adopt / newer replace / older no-op).
 - [x] **Step 4 — full re-extract** (2026-05-12): `dawn-admin memory reextract --user admin --confirm` against 276-conv corpus, 35 min wall-clock, $2.19 actual Haiku spend (higher than the original $0.50-1.00 guess — prompt + provenance + categories all grew per-extraction tokens). Updated cost estimate for future re-extracts: ~$2-3 on Haiku for ~280 convs / ~4500 facts.
@@ -1955,7 +1963,11 @@ Per-turn focus block ranks facts / entities / relations / summaries / document c
 - [x] Phase 2 (DAWN background context — silent-observe events into a sibling memory store) deferred to its own design pass
 - [x] Cross-encoder reranker on focus-injection candidates filed under Active TODO (addresses cosine over-inclusion on dominant tokens)
 
+> **As built.** The reranker was investigated and not adopted; the dominant-token heuristic shipped instead ([RERANKER_INVESTIGATION.md](RERANKER_INVESTIGATION.md), [RERANKER_HEURISTIC.md](RERANKER_HEURISTIC.md)).
+
 ### Phase 6.15: LLM-based fact recategorization (April 2026) ✅ COMPLETE
+
+> **Retired (October 2026).** `memory_recategorize.c`, the admin command and its opcode were removed with fact categories; see §6.1.1.
 
 `dawn-admin memory recategorize-all <username>` complements the embedding-centroid backfill (~15% assignment rate) by covering the remaining ~85% via per-fact LLM classification.
 
@@ -1972,7 +1984,7 @@ Coupled work — Phase 0 reshapes extraction to produce a dense relation graph; 
 - [x] **Phase 0 — Extraction**: paired-output JSON schema (relations nested inside each fact, eliminating post-hoc text-matching); required `subject` field with precedence ladder (real_name → named entity → descriptor → "User"); two-tier predicate vocabulary (27 standard Schema.org/ConceptNet types + open snake_case custom); "Previously used relation types" prompt hint built from `memory_db_relation_distinct_predicates`; entities-loop-before-facts-loop parser refactor; legacy `find_fact_for_relation` text-matching retired
 - [x] **Schema v47** — `memory_facts.subject_entity_id` FK column + idx_memory_facts_subject partial index; backfill from linked relations on first boot
 - [x] **New modules** — `memory_predicate_dedup.c/h` (token-Jaccard canonicalizer, 0.66 floor) and `memory_graph_retrieval.c/h` (proper-noun parse → entity resolve → 1-hop walk + grounding bonus)
-- [x] **Phase 1A — Retrieval**: `[memory.graph_retrieval]` config block (enabled=true / entity_grounding_bonus=0.40 / max_facts_per_query=30 / use_query_scoring=true) plumbed through all 7 config surfaces (defaults / parser / validator / env JSON + TOML writer / WebUI POST / settings schema / dawn.toml.example)
+- [x] **Phase 1A — Retrieval**: `[memory.graph_retrieval]` config block (enabled=true / entity_grounding_bonus=0.40 / max_facts_per_query=30 / use_query_scoring=true) plumbed through all 7 config surfaces (defaults / parser / validator / env JSON + TOML writer / WebUI POST / settings schema / dawn.toml.example). As built (2026-11): `entity_grounding_bonus` and `use_query_scoring` are retired keys; query scoring is the only graph scoring (`src/config/config_parser.c`).
 - [x] **Bench-validated** end-to-end on full LoCoMo (1982 QA, 10 convs, 2736-fact fresh corpus): internal `recall_reach` 0.7392 → 0.8733 (+13.4pp); per-category lift +8.3 to +19.0pp across all five categories simultaneously. `recall_reach` is internal-diagnostic only — for leader-comparable position see [STATE.md](STATE.md)
 - [x] Smoke: 100% relation→fact linkage (was 17%); 98.4% subject_entity_id coverage on the fresh corpus
 
@@ -1985,6 +1997,8 @@ Phase 1 of the Mem0 architectural parity plan — see [MEM0_ARCHITECTURAL_PARITY
 - [x] **Sync on writes** — fact create / supersede / delete paths inside `memory_db_facts.c` keep `memory_facts_fts` in sync via explicit `INSERT` / `DELETE` (contentless table — app owns rows)
 - [x] **Config** — `[memory] bm25_enabled` (default `false`); flipping to `true` routes the keyword channel of hybrid search through the FTS5 BM25 path instead of the legacy SQL LIKE + multi-token match-count path
 - [x] **Default-off in v1** — shipped as a documented experiment ahead of the full end-to-end leader-comparable bench gate; expected to default-on once Phase 1 of the parity plan closes
+
+> **As built (2026-11).** BM25 is the only keyword channel: `bm25_enabled` is a retired key and the LIKE path was removed (`src/memory/memory_fact_search.c`, `src/config/config_parser.c`).
 
 ### S4: Entity Graph ✅ COMPLETE
 
@@ -2021,6 +2035,8 @@ Shared blocklist-based injection filter (`memory_filter.c/h`) prevents prompt in
 Commits: `b16bbae`, `c4bdb2f`, `9b01d7d`, `089f79c`, `23fc79c`
 
 ### S6: Fact Categorization ✅ COMPLETE
+
+> **Retired (October 2026).** Categories, the centroid backfill, recategorization and category-filtered search were removed; see §6.1.1.
 
 8-label fixed taxonomy for memory facts, enabling category-filtered search that reduces noise and improves retrieval precision.
 
@@ -2126,7 +2142,7 @@ Phases 7-11 were implemented as a separate subsystem documented in `docs/RAG_DES
 | LLM Recategorization                                | 6.15         | ✅ Shipped, retired Oct 2026 |
 | Phase 0 Extraction-Prompt Redesign (v47)            | parity-pre   | ✅ Complete      |
 | Phase 1A Entity-Graph Retrieval (default-on)        | parity-pre   | ✅ Complete      |
-| Phase 1 BM25 Keyword Index (v48, opt-in)            | parity-1     | ✅ Shipped       |
+| Phase 1 BM25 Keyword Index (v48; now always on)     | parity-1     | ✅ Shipped       |
 | RAG                                                 | 7-11         | ✅ Complete      |
 | Per-User Docs                                       | 13           | ✅ Shipped       |
 | Cat-2 Temporal Phase 2 (`event_when`)               | future       | Re-scoped        |
@@ -2140,8 +2156,8 @@ extraction-prompt overhaul, re-evaluation of disabled experimental code)
 have run their bench gates and are archived in
 [MEM0_ARCHITECTURAL_PARITY.md](MEM0_ARCHITECTURAL_PARITY.md) — sealed
 historical reference, program complete 2026-05-17.  Phase 3 partial
-shipped (specificity rules); Phase 2 reverted; Phase 4A RRF dead-letter;
-Phase 4B `memory_text_minimal` confirmed.
+shipped (specificity rules); Phase 2 reverted; Phase 4A RRF dead-letter (code since removed);
+Phase 4B `memory_text_minimal` confirmed (now the only behaviour; the key is retired).
 
 ---
 
@@ -2170,7 +2186,7 @@ include/memory/
 ├── memory_context.h             # Session-start context builder (legacy ~800-tok block)
 ├── memory_history_loader.h      # Shared message-history loader for recovery + summarize-missing
 ├── memory_maintenance.h         # Nightly decay orchestration API
-├── memory_recategorize.h        # LLM-based fact-category recategorize admin path
+├── memory_recategorize.h        # LLM-based fact-category recategorize admin path (removed Oct 2026)
 ├── memory_recovery.h            # Crash-recovery worker for unconsolidated sessions
 ├── memory_summarize_missing.h   # Backfill summary rows for legacy / failed extractions
 ├── memory_similarity.h          # Duplicate detection API (normalize, hash, Jaccard)
@@ -2243,7 +2259,7 @@ src/memory/
 ├── memory_extraction.c          # LLM-based extraction: facts, prefs, entities, relations,
 │                                #   summaries, topics; subject-naming + anchor-aware prompt;
 │                                #   Phase 2 gate sweep + auto-promote user_self hooks
-├── memory_recategorize.c        # Per-fact LLM recategorization admin command
+├── memory_recategorize.c        # Per-fact LLM recategorization admin command (removed Oct 2026)
 ├── memory_recovery.c            # Crash-recovery worker (idle 1h, 24h scan, 5-min timeout)
 ├── memory_summarize_missing.c   # dawn-admin memory summarize-missing — opcode 0x90
 ├── memory_history_loader.c      # Shared image-strip + history-load for recovery + summarize-missing
@@ -2486,7 +2502,7 @@ database — completely isolated from production data.
 | **LongMemEval R@5** | 96.0% | 97.2% | 500 questions, top-K=10 retrieved |
 | **LongMemEval R@10** | 98.4% | 99.2% | Near-perfect at depth 10 |
 | **LongMemEval NDCG@10** | 88.9% | 91.7% | Position-weighted relevance |
-| **LoCoMo avg recall** | — | 73.7% | 1982 QA pairs, dialog granularity, top-K=10 (post-S6/S7) |
+| **LoCoMo avg recall** | — | 73.7% | 1982 QA pairs, session granularity (the bench default; see [LOCOMO_CAT3_PROFILING.md](LOCOMO_CAT3_PROFILING.md)), top-K=10 (post-S6/S7) |
 | **ConvoMem avg recall** | — | 99.0% | 100 items, per-message retrieval |
 
 **Turn-level results (LongMemEval, matches academic evaluation methodology):**

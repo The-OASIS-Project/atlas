@@ -4,7 +4,9 @@
 **Primary Goal:** Achieve top-tier offline speech recognition accuracy and responsiveness  
 **Target Stack:** Pure C/C++ implementation, offline-capable, production-grade  
 **Document Version:** 1.0  
-**Date:** November 16, 2025
+**Date:** November 16, 2025  
+**Status:** Partly shipped: Phase 1 (Whisper, November 2025) and Phase 3's VAD as Silero VAD plus chunking (see [PHASE_2_3_FINAL_DECISIONS.md](PHASE_2_3_FINAL_DECISIONS.md)); not built: Phase 2's sliding-window streaming (Whisper runs batch on VAD-cut chunks), Phase 4 as written, and Phase 5's optional extras (ensembling, fine-tuning, speaker identification, emotion detection).  
+**Current design:** [asr.md](https://github.com/The-OASIS-Project/dawn/blob/main/docs/arch/subsystems/asr.md)
 
 ---
 

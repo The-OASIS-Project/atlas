@@ -3,7 +3,8 @@
 **Created**: March 9, 2026
 **Implemented**: March 13, 2026
 **Status**: Complete
-**CMake option**: `DAWN_ENABLE_EMAIL_TOOL` (OFF by default)
+**Current design**: [email.md](https://github.com/The-OASIS-Project/dawn/blob/main/docs/arch/subsystems/email.md) (reading has since moved to GMime, `email_mime.c`)
+**CMake option**: `DAWN_ENABLE_EMAIL_TOOL` (ON by default)
 
 ---
 
@@ -645,9 +646,9 @@ Same as add form, minus auth type selector. Password field shows "leave blank to
 
 - **Reply/forward** — requires threading (In-Reply-To, References headers), quoted body formatting
 - **Attachments** — download, view (for text/PDF), send with attachments
-- **Mark read/unread** — IMAP STORE FLAGS command
+- **Mark read/unread** — IMAP STORE FLAGS command (since shipped: `email_service_flags.c`, the WebUI mail panel)
 - **IMAP IDLE / polling** — persistent IMAP connection for real-time "you have new mail" notifications
-- **MIME multipart parsing** — proper text/plain extraction from multipart messages (currently extracts body after blank line)
+- **MIME multipart parsing** — proper text/plain extraction from multipart messages (currently extracts body after blank line) (since shipped: `email_mime.c`, GMime)
 - **Auto-contact extraction** — scan email headers to populate contacts database
 - **Microsoft OAuth** — outlook.office365.com OAuth 2.0 for Outlook/Office 365 accounts
 

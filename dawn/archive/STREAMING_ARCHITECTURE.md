@@ -1,5 +1,8 @@
 # Streaming Architecture Diagram
 
+**Status:** Shipped (November 2025); the `dawn.c` state names in the diagram (`VISION_AI_READY`, `NETWORK_PROCESSING`) no longer exist.  
+**Current design:** [llm.md](https://github.com/The-OASIS-Project/dawn/blob/main/docs/arch/subsystems/llm.md)
+
 ## High-Level Flow
 
 ```

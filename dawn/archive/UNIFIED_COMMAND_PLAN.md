@@ -1,4 +1,6 @@
 > **STATUS: COMPLETE** - Archived 2025-12-25
+>
+> Current design: [command-processing.md](https://github.com/The-OASIS-Project/dawn/blob/main/docs/arch/command-processing.md). Tools register in code (`src/tools/tool_registry.c`); the JSON command config was removed on 2026-02-01 and `<command>` tags on 2026-08-19.
 
 # Unified Command Execution Architecture Plan
 
@@ -286,7 +288,7 @@ Add `tool` blocks to devices that should be LLM-callable:
 
 ### Future Sessions (Phases 3-5)
 4. **Phase 3** - Migrate tool path (removes 160-line switch)
-5. **Phase 4** - Extend JSON config (single source of truth)
+5. **Phase 4** - Extend JSON config (single source of truth) (dropped: the tool registry replaced the JSON config)
 6. **Phase 5** - Remove deprecated code
 
 Each phase can be tested independently and reverted if issues arise.

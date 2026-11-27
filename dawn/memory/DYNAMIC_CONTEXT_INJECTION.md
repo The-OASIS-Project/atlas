@@ -42,9 +42,11 @@ Phase 1 closes that gap. Per-turn focus injection composes a ranked + filter-che
 
 Phase 1 added Layer 2. Layer 1 and Layer 3 unchanged.
 
+As built (2026-11): the "8 candidates max" above is now `[memory.focus_injection] top_k`, default 12 (`src/config/config_defaults.c`).
+
 ### Focus framework + adapter pattern
 
-`include/memory/focus_source.h` defines a typed adapter contract. Each candidate context source registers a `focus_source_adapter_t` at daemon init:
+`include/memory/focus_source.h` (now `include/core/focus/focus_source.h`) defines a typed adapter contract. Each candidate context source registers a `focus_source_adapter_t` at daemon init:
 
 ```c
 typedef struct {
@@ -60,7 +62,7 @@ Adapters return `focus_candidate_t[]` with three score components (semantic / re
 1. Runs unconditional `memory_filter_check()` on every candidate's text — defense in depth, even if the adapter pre-filters
 2. Computes `final_score = w_sem*sem + w_rec*rec + w_imp*imp + w_src*source_weight(source_id)`
 3. Ranks descending, ties broken by `item_timestamp`
-4. Drops below `min_score`, trims to `top_k`, truncates to `focus_budget_tokens`
+4. Drops below `min_score`, trims to `top_k`, truncates to `focus_budget_tokens` (now `focus_budget_bytes`, default 10240; the old key is a deprecated alias)
 5. Returns the surviving set
 
 Six adapters registered in production at Phase 1 close: memory_fact, memory_entity, memory_relation, memory_summary, document_chunk, calendar_event. Email focus adapter deferred to v2 (gated on building an email message cache; current email subsystem is live-network-only).
@@ -174,7 +176,7 @@ Shared scaffolding: `focus_recency.{c,h}` (Gaussian recency decay), `focus_candi
 
 ### Phase 1e — Single prompt builder collapse + Layer 4 placement (May 2026)
 
-`build_focus_block` at Layer 4 in `src/webui/build_focus_block.c` is the sole consumer of `focus_compose`. Composes the ranked result into a multi-line `[<source_id>] <text>\n` block prepended to the system prompt under `--- TURN CONTEXT ---` markers. Adapter `register_all` wired at daemon init.
+`build_focus_block` at Layer 4 in `src/webui/build_focus_block.c` (now `src/core/build_focus_block.c`) is the sole consumer of `focus_compose`. Composes the ranked result into a multi-line `[<source_id>] <text>\n` block prepended to the system prompt under `--- TURN CONTEXT ---` markers. Adapter `register_all` wired at daemon init.
 
 ### Phase 1f — Cross-turn dedup state (April-May 2026)
 
@@ -212,7 +214,7 @@ Pure CSS-only render gate (~33 LOC). Hooks into existing `#debug-btn` toggle. Tw
 
 ## Reextract utility — permanent infrastructure shipped same day
 
-After 1j.B closed Phase 1, manual real-DB testing surfaced an unexpected outcome: the synthetic 11/11 win didn't generalize. The user's family query surfaced meta-facts (`User asked 'what is the LLM?'`) and tangential items (genealogy, calendars) instead of kids names; the entity graph showed duplicate `Jon` / `Jonathan Smith` person entities with parallel `works_at Netsurion` relations.
+After 1j.B closed Phase 1, manual real-DB testing surfaced an unexpected outcome: the synthetic 11/11 win didn't generalize. The user's family query surfaced meta-facts (`User asked 'what is the LLM?'`) and tangential items (genealogy, calendars) instead of kids names; the entity graph showed duplicate `Jon` / `Jonathan Smith` person entities with parallel `works_at ExampleCorp` relations.
 
 Root cause: the user's DB carried derived state from before April 2026 quality improvements (subject-naming fix, anchor injection, categorization, injection filter, current importance heuristics). Embeddings had been recomputed under bge-small-int8, but the underlying fact text + importance values + extraction-prompt artifacts were locked in from when each fact was originally extracted.
 
@@ -225,6 +227,7 @@ The fix was not Phase 1 weight tuning. It was a clean derivative-state reset und
 - **Atomic backup before reset** via `auth_db_backup()` (existing `/var/lib/dawn/` + `/tmp/` allowlist)
 - **Detached recovery-worker spawn** matching `memory_recategorize_start`'s pattern — admin handler returns immediately, worker grinds in the background
 - **Concurrency guards** refuse if `memory_recategorize_is_running()` or `memory_extraction_in_progress(user_id)` is true
+  - As built (2026-11): the category pass and recategorization are retired, so reextract resets only `users.embeddings_model_id` (`src/memory/memory_db_admin.c`); `categories_backfilled_at` stays in the schema, unread (`src/auth/auth_db_migrations.c`, v88 note). The guards today are `memory_extraction_in_progress`, `memory_db_admin_reextract_is_running` and `memory_summarize_missing_is_running`.
 - **Cost estimator** uses the real `EXTRACTION_PROMPT_TEMPLATE` size (~4744 bytes, exposed via `memory_extraction_get_template_size_chars()` — not a hardcoded guess)
 - **Default `--dry-run`** shows the plan + cost estimate; `--confirm` required for execution
 
@@ -244,11 +247,12 @@ Carried debt: cost-spent in `reextract-status` reports "not tracked" because the
 
 1. **DAWN's persistent memory is local-only.** Cloud LLMs see transient per-turn snapshots; no provider-hosted persistent storage features (Anthropic Files API, OpenAI Assistants threads, fine-tuning datasets, provider memory features). The 30-day inference retention typical of Anthropic/OpenAI is acceptable; persistent indexed storage in a provider's database is not. Future contributors: bump against this line if you propose violating it.
 
-2. **Conversations + messages are source of truth.** Everything derived (facts, entities, relations, summaries, preferences, embeddings) is regenerable. `memory_db_admin.c::memory_db_reset_derived` operationalizes this: drops derived state, leaves source untouched. Schema additions or extraction-pipeline changes that violate this invariant should land alongside an explicit migration story.
+2. **Conversations + messages are source of truth.** Everything derived (facts, entities, relations, summaries, preferences, embeddings) is regenerable. `memory_db_admin.c::memory_db_admin_reset_derived` operationalizes this: drops derived state, leaves source untouched. Schema additions or extraction-pipeline changes that violate this invariant should land alongside an explicit migration story.
 
 3. **Adapter struct contract is sacrosanct.** Adapters allocate `focus_candidate_t` arrays. The framework owns parallel arrays on `focus_compose_result_t` (e.g., `score_breakdowns`). Don't extend `focus_candidate_t` to carry framework-computed values.
 
 4. **Filter enforcement at retrieval is unconditional.** The framework runs `memory_filter_check()` on every adapter-returned candidate's text before ranking. Adapters MAY pre-filter, but correctness must not depend on adapter discipline. Defense in depth across the three gates: extraction-time, storage-time, retrieval-time.
+   As built (since May 2026): the retrieval check runs only on `USER_CONTENT` sources (`src/core/focus/focus_source.c`), and no adapter emits `USER_CONTENT` today (memory is `INTERNAL`, documents and calendar `EXTERNAL`), so it currently runs on nothing; see [INJECTION_FILTER.md](INJECTION_FILTER.md), trust-tier model.
 
 5. **Synthetic only in benches.** Bench fixtures (`focus_probe_cases.json`) MUST contain only synthetic content shaped like real failures, never real names / tickers / projects from a developer's actual memory. Cloud LLMs see bench fixtures during `--recalibrate`; real PII would cross the privacy boundary.
 
@@ -278,13 +282,13 @@ Items considered, explicitly deferred:
 
 Real-DB validation surfaced three classes of imperfection that are NOT focus-injection bugs but downstream-of-extraction issues:
 
-1. **Meta-facts in memory.** Extraction creates personal-facts entries that are interaction-pattern artifacts: `User asked 'what is the LLM?'`, `User requests news and political information from their personal assistant`, `User inquired about gold price forecasts`. Surface noise on retrieval. Tracked in [STATE.md](STATE.md) as **"Extraction-prompt audit"** short-term item. ~½ day investigation + variable fix.
+1. **Meta-facts in memory.** Extraction creates personal-facts entries that are interaction-pattern artifacts: `User asked 'what is the LLM?'`, `User requests news and political information from their personal assistant`, `User inquired about gold price forecasts`. Surface noise on retrieval. Tracked at the time in [STATE.md](STATE.md) as **"Extraction-prompt audit"** short-term item. ~½ day investigation + variable fix.
 
 2. **Paraphrase duplicates.** Hash-based dedup catches identical text only; semantic paraphrases co-exist (`User has 3 children` + `Jon has 3 kids`, two `a family member's birthday` entries with different annotations). Tracked in [STATE.md](STATE.md) as **"Paraphrase dedup at extraction"** short-term item. ~1 day. Embedding-similarity gate before storage — if cosine > threshold (e.g., 0.92) to existing fact, merge or skip. **Since shipped:** extraction-time paraphrase dedup (`src/memory/memory_candidates.c`).
 
 3. **Entity duplication.** `Jon` and `Jonathan Smith` stored as separate person entities; `user` (thing) and the canonical person entity coexist with parallel relations. User-visible at every memory tool call. **Highest-priority remaining cleanup** because it compounds across every retrieval. Tracked in [STATE.md](STATE.md) as **"Entity merge / user-identity dedup"** — promoted to top of medium-term queue 2026-05-09. ~2-3 days. Name-similarity + type-match merge pass at extraction time + retroactive merge tool exposed via `dawn-admin`. **Since shipped:** see [ENTITY_MERGE_DESIGN.md](ENTITY_MERGE_DESIGN.md).
 
-4. **Filter false-positives on documents** (separable, longstanding). Per-turn focus injection runs the injection filter against doc_chunk text every turn; technical documents containing `'system prompt'`, `'api key'`, `'base64,'`, etc. as legitimate content trigger warning chips on every turn. Tracked in [STATE.md](STATE.md) as **"Memory injection filter: weighted scoring"**. The chip surface makes this user-visible in a way it wasn't before; promotion-pressure has increased.
+4. **Filter false-positives on documents** (separable, longstanding). Per-turn focus injection runs the injection filter against doc_chunk text every turn; technical documents containing `'system prompt'`, `'api key'`, `'base64,'`, etc. as legitimate content trigger warning chips on every turn. Tracked at the time in [STATE.md](STATE.md) as **"Memory injection filter: weighted scoring"**. The chip surface makes this user-visible in a way it wasn't before; promotion-pressure has increased.
 
 ---
 

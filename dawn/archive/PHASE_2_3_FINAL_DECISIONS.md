@@ -3,7 +3,8 @@
 **Date:** November 18-19, 2025
 **Architecture Review Rating:** 9.0/10 - UNCONDITIONAL GO ✅
 **Success Probability:** 85% (all failure modes have documented fallbacks)
-**Status:** Week 1 Day 1 Complete ✅
+**Status:** Shipped (November 2025): `common/src/asr/vad_silero.c`, `src/asr/chunking_manager.c`.  
+**Current design:** [asr.md](https://github.com/The-OASIS-Project/dawn/blob/main/docs/arch/subsystems/asr.md)
 
 ## Implementation Progress
 
@@ -18,8 +19,8 @@
 
 ### Next: Week 1 Day 2
 - Implement 100ms polling (Decision #2)
-- Add VAD initialization to `dawn.c`
-- Create VAD unit tests
+- Add VAD initialization to `dawn.c` (since shipped)
+- Create VAD unit tests (since shipped: `tests/test_vad_api.c`)
 
 ---
 

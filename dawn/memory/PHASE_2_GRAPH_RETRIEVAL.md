@@ -7,7 +7,7 @@
 ## What shipped (TL;DR)
 
 1. **Unified retrieval primitive** `memory_search_execute()` in `memory_fact_search.{c,h}`. Single source of truth for the production pipeline (hybrid keyword + cosine → entity-graph candidate expansion → Step 1 query-scoring → score-based merge → search-score floor). Both `memory_action_search` and the bench's `handle_query_memory` now call it. Closes a ~270-LOC parallel implementation that had been drifting between bench and production.
-2. **Phase 2 Step 1 — query-aware scoring of graph candidates**. New primitive `memory_embeddings_rescore_against_query()` with sentinel contract for un-scoreable facts. Replaces the legacy flat `entity_grounding_bonus` (still available via `use_query_scoring=false` for ablation). Bench-measured **marginal lift ~0pp on the corrected bench** — the prior "+1.1pp" was a measurement artifact of the bench/production drift.
+2. **Phase 2 Step 1 — query-aware scoring of graph candidates**. New primitive `memory_embeddings_rescore_against_query()` with sentinel contract for un-scoreable facts. Replaces the legacy flat `entity_grounding_bonus` (still available via `use_query_scoring=false` for ablation; as built 2026-11, `entity_grounding_bonus`, `use_query_scoring` and `entity_bonus` are retired keys and the flat path and its `--graph-query-scoring` / `--entity-bonus` bench flags are gone, `src/config/config_parser.c`). Bench-measured **marginal lift ~0pp on the corrected bench** — the prior "+1.1pp" was a measurement artifact of the bench/production drift.
 3. **Score-based competitive merge** replaces "append if room" in `memory_action_search`. Allows high-scoring graph candidates to displace weak hybrid tail entries (the old logic locked graph out whenever hybrid saturated 10 slots).
 4. **Bench parity fix** — bench was missing the production `search_score_floor` and using cosine-only retrieval (no keyword pre-filter). Both fixed via the unified primitive. **This surfaces ~4.4pp of production-vs-bench measurement gap** (LoCoMo overall: bench 0.8696 → 0.9132 reflecting what production actually does, not a code lift).
 5. **Step 2 scaffolding stripped**. `memory_graph_expand_n_hop`, `max_hops`/`hop_2_decay` config, `--max-hops` bench CLI — all removed (~270 LOC). Diagnostic script + bench command preserved.
@@ -43,7 +43,7 @@ The ~+4.4pp overall and ~+5.5pp cat-3 from "shipped baseline" to "this commit" i
 | cat-4 | 0.785 | 0.931 | +14.6pp |
 | cat-5 | 0.740 | 0.823 | +8.3pp |
 
-**Competitive position**: cat-3 at 80.6% sits 4.5pp below ByteRover (85.1%) and 11.4pp below MemMachine (~92%). Phase 2 targets the remaining gap.
+**Competitive position**: cat-3 at 80.6% sits 4.5pp below ByteRover (85.1%) and 11.4pp below MemMachine (~92%). (DAWN's figure is `recall_reach`, an internal diagnostic; the leaders publish generate-and-judge scores, so these aren't comparable. See [STATE.md](STATE.md).) Phase 2 targets the remaining gap.
 
 ## Goals
 

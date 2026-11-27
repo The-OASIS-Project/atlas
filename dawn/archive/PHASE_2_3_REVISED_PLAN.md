@@ -2,7 +2,8 @@
 
 **Document Version:** 2.0 (Revised after whisper.cpp investigation)
 **Date:** November 18, 2025
-**Status:** Architecture Design - Ready for Review
+**Status:** Shipped (November 2025), with the changes recorded in [PHASE_2_3_FINAL_DECISIONS.md](PHASE_2_3_FINAL_DECISIONS.md).  
+**Current design:** [asr.md](https://github.com/The-OASIS-Project/dawn/blob/main/docs/arch/subsystems/asr.md)
 
 ---
 

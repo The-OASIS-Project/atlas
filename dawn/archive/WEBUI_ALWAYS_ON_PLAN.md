@@ -2,6 +2,8 @@
 
 **Updated:** March 2026
 
+**Status:** Shipped (2026-03-25): `src/webui/webui_always_on.c`.
+
 ## Summary
 
 Implement an "always-on voice mode" for the WebUI similar to the local session's conversation mode. This enables hands-free operation where the browser continuously listens for a wake word, then automatically records and processes commands.

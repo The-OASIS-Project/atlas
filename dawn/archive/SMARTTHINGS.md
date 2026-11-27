@@ -1,5 +1,8 @@
 # SmartThings Integration
 
+**Status:** Never worked (the SmartThings OAuth endpoint refused every app); the tool was removed on 2026-05-17.  
+**Current design:** Home Assistant covers the same devices; see [HOMEASSISTANT_SETUP.md](https://github.com/The-OASIS-Project/dawn/blob/main/docs/HOMEASSISTANT_SETUP.md).
+
 ## Current Status
 
 **OAuth flow is returning 403 Forbidden** from SmartThings authorize endpoint.
@@ -12,9 +15,9 @@ We created multiple SmartThings apps via CLI:
 
 | App Type | App ID | Result |
 |----------|--------|--------|
-| API_ONLY | `0de0135b-1062-4eea-a92e-741fd6de70c0` | 403 Forbidden |
-| API_ONLY (new) | `a207ad75-515f-40fb-9a95-c07acd39537f` | 403 Forbidden |
-| WEBHOOK_SMART_APP | `2f8f7137-aaf7-4f70-a5e7-559c48f880bd` | 403 Forbidden |
+| API_ONLY | `00000000-0000-0000-0000-000000000000` | 403 Forbidden |
+| API_ONLY (new) | `00000000-0000-0000-0000-000000000000` | 403 Forbidden |
+| WEBHOOK_SMART_APP | `00000000-0000-0000-0000-000000000000` | 403 Forbidden |
 
 ### 2. OAuth Configuration
 
@@ -22,7 +25,7 @@ Current working app (WEBHOOK_SMART_APP):
 ```json
 {
   "appName": "dawn-voice-assistant",
-  "appId": "2f8f7137-aaf7-4f70-a5e7-559c48f880bd",
+  "appId": "00000000-0000-0000-0000-000000000000",
   "appType": "WEBHOOK_SMART_APP",
   "displayName": "DAWN Voice Assistant",
   "webhookSmartApp": {
@@ -38,7 +41,7 @@ OAuth settings:
   "clientName": "DAWN",
   "scope": ["r:devices:*", "w:devices:*", "x:devices:*"],
   "redirectUris": [
-    "https://192.168.1.159:3000/smartthings/callback",
+    "https://192.0.2.10:3000/smartthings/callback",
     "https://localhost:3000/smartthings/callback"
   ]
 }
@@ -47,8 +50,8 @@ OAuth settings:
 Current credentials in `secrets.toml`:
 ```toml
 [secrets.smartthings]
-client_id = "00ef64bc-4b16-4ddf-ac80-ade55cc3d39e"
-client_secret = "6c1b2a16-36f0-4565-a492-c0d12dd432b7"
+client_id = "00000000-0000-0000-0000-000000000000"
+client_secret = "00000000-0000-0000-0000-000000000000"
 ```
 
 ### 3. Issues Identified

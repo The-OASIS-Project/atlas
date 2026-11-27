@@ -2,7 +2,7 @@
 
 **Date**: April 2026
 **Scope**: DAWN, ECHO, MIRAGE, STAT
-**Status**: Approved — implementation in progress
+**Status**: Shipped (DAWN 2026-04-17, `aa7ddbd0`; ECHO, MIRAGE and STAT use the same `OLOG_*` module)
 
 ---
 

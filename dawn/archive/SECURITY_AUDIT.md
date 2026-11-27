@@ -3,6 +3,8 @@
 **Date**: 2025-12-18
 **Auditor**: Claude Security Auditor Agent
 **Codebase**: DAWN Voice Assistant (~58,000 LOC)
+**Status**: Point-in-time audit; each finding's state is in its heading. Since then DAP1 was removed (February 2026) and cloud LLM calls are rate-limited (`[llm] rate_limit_rpm`, March 2026).
+**Current threat model**: [THREAT_MODEL.md](https://github.com/The-OASIS-Project/dawn/blob/main/docs/THREAT_MODEL.md)
 
 ## Executive Summary
 

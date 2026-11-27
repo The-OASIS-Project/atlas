@@ -1,5 +1,7 @@
 # DAWN TUI Implementation Plan
 
+**Status:** Shipped (November 2025): `src/ui/tui.c`, `--tui` (`ENABLE_TUI`, on by default).
+
 ## Overview
 
 Add a console-based Terminal User Interface (TUI) to DAWN that provides real-time monitoring and statistics while maintaining the existing debug logging mode for development.

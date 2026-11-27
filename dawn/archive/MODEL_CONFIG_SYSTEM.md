@@ -1,5 +1,7 @@
 # Model-Specific Configuration System
 
+**Status:** Shipped (November 2025): `llm_testing/scripts/model_configs.conf` and the scripts that read it.
+
 ## Overview
 
 The testing system now uses **model-specific optimized settings** instead of one-size-fits-all parameters. Each model has been configured based on:

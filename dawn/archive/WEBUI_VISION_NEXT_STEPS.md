@@ -6,6 +6,8 @@ Image upload capability for DAWN WebUI vision AI analysis. Uses base64-encoded i
 
 **Status: COMPLETE** (All phases implemented)
 
+**Current design:** [vision-documents.md](https://github.com/The-OASIS-Project/dawn/blob/main/docs/arch/subsystems/vision-documents.md); images now go through the image store rather than inline base64.
+
 See `docs/WEBUI_VISION_DESIGN.md` for design rationale.
 
 ---

@@ -1,5 +1,7 @@
 # AEC Integration Guide for DAWN
 
+**Status:** Shipped (December 2025). WebRTC AEC3, `ENABLE_AEC` on by default.
+
 This document describes the Acoustic Echo Cancellation (AEC) implementation in DAWN, enabling barge-in (interrupt) capability without requiring special hardware like ReSpeaker arrays.
 
 ## Backend Selection

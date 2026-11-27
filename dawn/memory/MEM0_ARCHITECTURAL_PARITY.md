@@ -1,6 +1,6 @@
 # Mem0 Architectural Parity Plan
 
-**Status**: **Program complete and sealed (2026-05-17)** — Phase 1 shipped; Phase 2 reverted; Phase 3 surgical shipped; Phase 4A dead-lettered; Phase 4B confirmed.  Phase 4.5 (per-turn extraction, dev's separate idea filed mid-session — NOT from the Mem0 forensics) extracted and moved to the open backlog as its own item, where it belongs.  This doc is now a historical reference for the closed program; archived to `atlas/dawn/memory/`.  See `## Outcomes` and `## Honest Retrospective` at the bottom for bench-validated reality.
+**Status**: **Program complete and sealed (2026-05-17)** — Phase 1 shipped; Phase 2 reverted; Phase 3 surgical shipped; Phase 4A dead-lettered; Phase 4B confirmed.  Phase 4.5 (per-turn extraction, dev's separate idea filed mid-session — NOT from the Mem0 forensics) extracted and moved to the open backlog as its own item, where it belongs.  This doc is now a historical reference for the closed program; archived to `atlas/dawn/memory/`.  See `## Outcomes` and `## Honest Retrospective` at the bottom for bench-validated reality.  As built (2026-11): BM25 is the only keyword channel, minimal memory text the only format, and the RRF code is removed; `bm25_enabled`, `memory_text_minimal` and `rrf_enabled` are retired keys (dawn `src/config/config_parser.c`).
 **Created**: 2026-05-16.
 **Authors**: Live design conversation, post-forensics analysis of `bench_v5_minimal.jsonl` + source-level comparison against [mem0ai/mem0](https://github.com/mem0ai/mem0) (Apache 2.0).
 

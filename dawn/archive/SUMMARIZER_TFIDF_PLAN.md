@@ -1,7 +1,7 @@
 # Summarizer Fixes + TF-IDF Implementation Plan
 
 **Created:** 2026-01-20
-**Status:** Planning phase - implementation not started
+**Status:** Shipped (2026-01-21): `src/tools/tfidf_summarizer.c`.
 
 ---
 
@@ -252,7 +252,7 @@ src/tools/tfidf_summarizer.c
 
 ## Open Questions
 
-1. Should TF-IDF be the default backend, or keep LLM as default?
+1. Should TF-IDF be the default backend, or keep LLM as default? (Since decided: TF-IDF is the default.)
 2. Target ratio: 20% seems reasonable, but should it be configurable per-request?
 3. Should we add sentence position weighting (first/last sentences often important)?
 

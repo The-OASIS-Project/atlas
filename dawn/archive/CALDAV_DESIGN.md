@@ -789,7 +789,7 @@ apt install libical-dev   # libical 3.0.14 on Ubuntu 22.04 (Jammy)
 - **Auth**: OAuth 2.0 via shared `oauth_client.c` module. Browser consent flow with PKCE S256. See `docs/GOOGLE_OAUTH_SETUP.md`.
 - **API**: Enable the **CalDAV API** (not "Google Calendar API") in Google Cloud Console.
 - **Discovery**: Google does not support standard RFC 4791 PROPFIND discovery. DAWN uses known URL patterns: `/caldav/v2/{email}/events/` for the calendar collection and `/caldav/v2/{email}/user` for the principal. The `google_caldav_test()` function in `calendar_service.c` handles this.
-- **Redirect URI**: Google requires a fully qualified domain name (FQDN) — bare IPs are rejected. Set up a DNS A record pointing to your server's LAN IP (e.g., `jetson.yourdomain.com → 192.168.1.159`).
+- **Redirect URI**: Google requires a fully qualified domain name (FQDN) — bare IPs are rejected. Set up a DNS A record pointing to your server's LAN IP (e.g., `jetson.yourdomain.com → 192.0.2.10`).
 - **Quirk**: Google may return `VTIMEZONE` components with non-standard timezone IDs. libical handles this.
 
 ### iCloud
