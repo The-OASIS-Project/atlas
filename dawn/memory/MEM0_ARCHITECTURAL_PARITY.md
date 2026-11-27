@@ -265,15 +265,15 @@ Plan text above is preserved verbatim as the program-as-conceived.  Below is wha
 
 Deferred to Phase 5 combined-bench checkpoint per the original plan; no structural reason this would change with Phases 1-3.
 
-### Phase 4.5 — Per-turn + end-of-session dual extraction — MOVED TO TODO
+### Phase 4.5 — Per-turn + end-of-session dual extraction — MOVED TO STATE.md
 
-The user's per-turn-extraction idea was filed in this doc during the 2026-05-16 cleanup session but was never part of the Mem0 forensics critical path.  On 2026-05-17 the full design was extracted into the open backlog so this doc could be sealed as a closed program reference.  Active tracking lives there.
+The user's per-turn-extraction idea was filed in this doc during the 2026-05-16 cleanup session but was never part of the Mem0 forensics critical path.  On 2026-05-17 the full design was moved out so this doc could be sealed as a closed program reference.  Its design, test protocol and gates are recorded in [STATE.md](STATE.md) § Retrieval program: paused.
 
 ### Phase 5 — Final combined bench + write-up — THIS DOC
 
 - **5A** Final state: **0.7324 recall_gen**, LEADER-COMPARABLE on Mem0 protocol.  Same headline as Phase 1 ON; Phase 2 reverted, Phase 3 surgical landed cat-1 +2.5pp without moving aggregate.
 - **5B** Per-cat shifts vs pre-Phase-1 baseline (0.7057): cat-1 gen +2.5pp + Phase 1 BM25 contribution; cat-3 reach +0.9pp from BM25; cat-4 within noise.
-- **5C** Atlas `STATE.md` update pending — separate doc edit, see TODO in this session's plan.
+- **5C** Atlas `STATE.md` update: done.
 - **5D** Atlas update + backlog migration pending — separate fork.
 
 ## Honest Retrospective

@@ -3,6 +3,7 @@
 **Created**: September 22, 2026
 **Status**: Shipped — data layer (`e902ab8`) + relevance-ranked query core (`828b196`), both 2026-09-22. Round 2 (punctuation-insensitive matching, pagination with totals, `album:`, album inventory) implemented 2026-09-23 — see §2. Remaining phases shelved with triggers (see §6).
 **Scope**: Full redesign of music search across all surfaces (mixed local + Plex library).
+**Related**: [MUSIC_PLAYER_CORE_DESIGN](MUSIC_PLAYER_CORE_DESIGN.md) (the player and the queue that search results play on).
 
 ---
 

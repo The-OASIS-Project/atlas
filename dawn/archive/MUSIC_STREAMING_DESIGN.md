@@ -2,7 +2,7 @@
 
 **Status**: SHIPPED — 2026-08-08, PR #26 (`fix_audio_playback_jittering`, rebase-merged to `main`). Archived design record.
 **Last updated**: 2026-08-08.
-**Related**: DAP2_DESIGN, WEBUI_DESIGN, OTA_DESIGN, PLEX_INTEGRATION_DESIGN.
+**Related**: DAP2_DESIGN, WEBUI_DESIGN, OTA_DESIGN, PLEX_INTEGRATION_DESIGN, [MUSIC_PLAYER_CORE_DESIGN](MUSIC_PLAYER_CORE_DESIGN.md) (the shared player core that now feeds this transport).
 
 This document records how DAWN streams music audio to its clients (browser WebUI and
 Tier-1 Raspberry Pi satellites) and how a live "music stutters while TTS is talking"

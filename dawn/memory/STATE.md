@@ -51,20 +51,67 @@ It is not what ByteRover, MemMachine, Hindsight or Mem0 publish. An earlier vers
 compared the two; that was wrong. Current internal numbers: LoCoMo reach 91.7%, LongMemEval R@5
 97.0%, ConvoMem 99.0%. LongMemEval R@5 is the one reach figure others also publish.
 
-## Why retrieval work is paused
+## Retrieval program: paused
 
-Retrieval tuning stopped on 2026-05-17 at 0.7324 (Haiku 4.5 extraction). Profiling the wrong
-answers showed **52.8% of them were never in the memory text at all**: the facts weren't
-extracted. No retrieval change can fix that, and the three retrieval-side candidates queued at
-the time each measured at about 1pp of possible gain or less (see dead letters below).
+Retrieval tuning stopped on 2026-05-17 at 0.7324 `recall_generation`, leader-comparable (Haiku
+4.5 extraction). A profile of where each gold answer's words appear in the memory text, run on
+a 231-question LoCoMo smoke (generation, not the comparable n=1536 run), found them in facts for
+30.3% of questions, in summaries for 7.8%, in source excerpts for 6.9%, and **nowhere for
+52.8%**: the facts weren't extracted. These are shares of all 231 questions profiled (the 18
+summary-resident answers are the 7.8%), not of wrong answers. On cat-2 alone the measure is over wrong answers: 19 of 22 (86%)
+weren't in the memory text. No retrieval change can fix that, and the three retrieval-side
+candidates queued at the time each measured at about 1pp of possible gain or less (see dead
+letters below). They had been lined up on the assumption that the gap lay in ranking, memory
+text shape or the query; the profile showed it lay in extraction recall, which none of them
+touches.
 
 The Haiku 5.5 result confirms it. Changing only the extraction model and its reasoning effort,
-with retrieval untouched, moved generation +4.1pp, mostly on temporal questions (cat-2 0.676 →
+with retrieval untouched, moved generation +4.1pp (0.7279 → 0.7689; the comparison's own Haiku 4.5 run, not the May 0.7324), mostly on temporal questions (cat-2 0.676 →
 0.779). Effort off scores lower than Haiku 4.5, so the reasoning is doing the work, not the
 model. Cat-3 multi-hop (0.533) is still the weakest category.
 
 How the May baseline was reached (BM25, extraction prompt v2, specificity rules):
 [MEM0_ARCHITECTURAL_PARITY.md](MEM0_ARCHITECTURAL_PARITY.md).
+
+**Resume only on a trigger:** real-use telemetry showing a new failure mode, a different model or
+embedding ecosystem, or a user complaint that maps onto one of the items below.
+
+### Untested candidate: per-turn plus end-of-session dual extraction
+
+The one candidate aimed at extraction recall. Not from the Mem0 forensics; filed 2026-05-16 and
+never built. Likely not worth building untested: the specificity rules (cat-1 +2.5pp) closed
+most of the gap it targets, and it multiplies extraction calls 10–100×. Reopen if real use shows
+facts mentioned in passing going missing.
+
+- **Idea.** Session-end extraction sees the whole conversation (anaphora resolved,
+  contradictions sorted, arcs followed) but can miss concrete things said in passing. A per-turn
+  extractor catches every name, date and preference as it is said but can't resolve references
+  across turns or corrections. Run both, deduplicate at storage, keep the union.
+- **Cost.** Session-end is one call per conversation; per-turn is one per user turn (about 10× at
+  ten turns), run asynchronously after each turn so chat latency doesn't change.
+- **Shape.** Per-turn prompt: "name the concrete facts in THIS turn; no synthesis, no
+  resolution, no anaphora" (~200 tokens in, ~150 out), facts tagged `source=per_turn`.
+  Session-end prompt unchanged, tagged `source=batch`. Overlap is removed by the existing
+  paraphrase-dedup gate at storage (`paraphrase_dedup_threshold`, cosine ≥ 0.92 by default).
+- **Side benefit.** A fact said in turn 3 is retrievable in turn 5 of the same session.
+- **Test protocol.** Three bench modes: (1) batch only, today's extraction; (2) per-turn only,
+  a fresh re-extraction; (3) both, with dedup. The comparison that matters is (2) against (1):
+  what does per-turn find that batch misses?
+- **Gates.** Ship per-turn as a complement if (2)'s facts not found in (1) are ≥30% of (1)'s
+  set; don't ship below 10%. Ship the combined mode (3) only if (2) clears 30% and (3) beats (1)
+  by ≥ +2pp `recall_generation`, leader-comparable, overall.
+- **Gate caveat (2026-10-22).** The extraction prompt ablation (below) found two batch runs of the
+  same prompt lose 31–35% of each other's keep-tier facts on real conversations. Measure (2)'s
+  unique share against a second batch run of (1), not against (1) alone, or batch-vs-batch churn
+  passes the 30% gate by itself.
+
+### Paused, same trigger rule
+
+| Item | Notes |
+|---|---|
+| Reject speculative future-want phrasings in extraction | Facts like "the user may want a detailed forecast for a town" or "the user might be interested in X": ~1% of facts in a targeted check of the specificity prompt. Reopen if real use shows the rate rising. |
+| LLM-judged contradictions during extraction | An inline model call for contradictions the entity graph can't catch: quantity changes, subtle negation, preference shifts without a clear opposite. Relation-driven supersede ([SYSTEM_DESIGN.md](SYSTEM_DESIGN.md) § S8) covers exclusive relations and contradictory pairs. Waits for per-fact calls to be cheap enough and for a real failure that needs it. |
+| Seed tuning for sparse fact categories | Moot: fact categories and their classifier were retired (see Extraction prompt ablation, below). |
 
 ## Extraction prompt ablation (2026-10-22)
 
@@ -122,21 +169,23 @@ Each was measured or researched and lost. Reopen only with evidence that changes
 
 | Idea | Why it's dead |
 |---|---|
-| Cross-encoder reranker as the main lever | OMEGA removed theirs and gained; best published gain is small. A dominant-token heuristic shipped instead ([RERANKER_INVESTIGATION.md](RERANKER_INVESTIGATION.md)). |
-| RRF parallel-channel retrieval | −3.7pp, then −0.58pp on re-test after BM25. Code and `rrf_enabled` removed (dawn PR #54), with the LIKE keyword path, flat graph scoring and the verbose memory text that also lost. |
-| Mem0 scoring weights 0.40/0.60, over-fetch 40, spread-attenuated entity boost | −0.72pp, isolated to the weight shift; the boost duplicates the entity graph's 1-hop expansion. All reverted. |
-| Mem0 no-echo extraction rule | Cat-4 −2.4pp; DAWN's source excerpts already separate user from assistant. |
-| Side-mention completeness extraction rule | −0.78pp, cat-3 −6.5pp. |
-| Per-question-type generation prompts | Leaders use one template; would break the comparable protocol. |
-| Entity-graph traversal past 1–2 hops | Literature and plateau evidence against it. |
-| Shorter summaries in memory text | −1.3pp; answers sit mid-summary (median char 606), so any cap that saves space loses them. |
-| Temporal query-parser expansion | 86% of cat-2 misses weren't in memory; ceiling +1.3pp overall. |
-| Question decomposition before retrieval | Same not-in-memory diagnosis; ~1–3pp ceiling for a large change. |
+| Cross-encoder reranker as the main lever | OMEGA (LongMemEval #1, 95.4%) removed its `ms-marco-MiniLM-L-6-v2` cross-encoder: +5.2% from adding it in v2, +7.2% from removing it and fixing prompts and query augmentation in v3. MemReranker beats `bge-reranker-v2-m3` by only +4.4 MAP on LoCoMo retrieval, about 1–2pp of generation. A dominant-token heuristic shipped instead ([RERANKER_INVESTIGATION.md](RERANKER_INVESTIGATION.md), [RERANKER_HEURISTIC.md](RERANKER_HEURISTIC.md)). At most a second-tier lift once retrieval and memory text are solid. |
+| RRF parallel-channel retrieval | −3.7pp, then −0.58pp on re-test after BM25 (0.7324 → 0.7266). Balancing the keyword channel didn't help: the entity graph and the composite scorer already carry what RRF would add. Code and `rrf_enabled` removed (dawn PR #54), with the LIKE keyword path, flat graph scoring and the verbose memory text that also lost. Reopen only with a fundamentally different keyword channel. |
+| Mem0 scoring weights 0.40/0.60, over-fetch 40, spread-attenuated entity boost | −0.72pp on LoCoMo n=1536, isolated by three attribution runs to the keyword/vector weight shift 0.30/0.70 → 0.40/0.60: semantic still dominates on this corpus. Over-fetch (`HYBRID_FETCH_LIMIT` 10 → 40) was byte-identical to the baseline; retest only if the retrieval distribution widens. The boost's flips balanced out (568 of 1536 questions) and it duplicates the entity graph's 1-hop expansion, whose per-seed fan-out budget and cross-seed dedup already cap high-degree entities; that redundancy is architectural, not corpus-specific. All reverted ([MEM0_ARCHITECTURAL_PARITY.md](MEM0_ARCHITECTURAL_PARITY.md)). Reopen the weights only with evidence that changes channel balance, such as a different embedding model. |
+| Mem0 no-echo extraction rule | Cat-4 −2.4pp on the full specificity-prompt run; removing that rule alone recovered cat-4 and kept cat-1's +2.5pp. DAWN's provenance and source excerpts already separate user from assistant. A deliberate non-adoption, recorded in dawn `NOTICE`. |
+| Side-mention completeness extraction rule | −0.78pp (119 questions won, 132 lost), cat-3 −6.5pp, cat-1 −1.1pp: asking for extra facts about things mentioned in passing (a flower's kind, a photo's subject) added as much noise as signal. Reopen only in a different shape, such as a separate side-mention pass after the main extraction with its own prompt. |
+| Per-question-type generation prompts | Leaders use one template (Mem0, ENGRAM, Hindsight); the LCQA paper keeps prompting the same across reasoning types to isolate the memory mechanism. Branching would break the comparable protocol. What lifts in published work is the answer instructions inside one template (echo timestamps, turn relative references into dates). |
+| Entity-graph traversal past 1–2 hops | DualGraphRAG limits itself to 1-hop triples plus shortest-path summaries; StepChain GraphRAG walks breadth-first only after decomposing the question; performance plateaus or falls past 1–2 hops on dense graphs. DAWN's 1-hop expansion sits at that depth; DAWN's own 2-hop walk found LoCoMo's cat-3 holds few genuine multi-hop cases ([PHASE_2_GRAPH_RETRIEVAL.md](PHASE_2_GRAPH_RETRIEVAL.md)). The lift is in what triggers a hop, not its depth. |
+| Shorter summaries in memory text | Summaries cut to 300 characters and their count from 5 to 3: memory text about half the size (52.8% smaller; unrelated to the 52.8% not-present share above), generation −1.3pp on a 231-question LoCoMo smoke (0.7229 → 0.7100, 6 lost, 3 won; not the comparable n=1536 run). Answers sit mid-summary because extraction writes chronological narrative: over the 18 summary-resident answers the character offset runs from 161, median 606, p75 732, to 871. A 300 cap covers 11% of them, 700 covers 67%, 1000 covers all but saves only ~10% of bytes, so no cap saves space without losing answers. |
+| Temporal query-parser expansion | 19 of 22 wrong cat-2 answers (86%) weren't in memory text, and only 4 of 63 cat-2 questions carry a time window at all ("when did X happen" asks for the date itself). A perfect parser on the 3 ranking misses: +4.8pp cat-2, +1.3pp overall, against an earlier +10–20pp cat-2 guess. The existing temporal filter stays. Reopen only if cat-2's question mix changes. |
+| Question decomposition before retrieval | Would fire on ~20–30% of queries but can't produce facts that weren't extracted; the entity graph's 1-hop expansion already covers most reachable multi-hop signal. ~1–3pp ceiling for a large change. Reopen only if real use shows a query shape it specifically unlocks. |
+| Process-pool extraction in the bench | The thread-pool engine queue gave 6× with no pickling, no cache contention (the in-memory judge caches are GIL-atomic) and no merge step. A process pool adds complexity for no measured gain. |
 
 ## What's next
 
-Extraction recall is the open problem; the candidates (per-turn extraction, speaker
-attribution) and the rest of the memory backlog remain open.
+Extraction recall is the open problem; the candidates (per-turn extraction, with its test
+protocol and gates under Retrieval program: paused; speaker attribution) and the rest of the
+memory backlog remain open.
 
 The extraction-prompt evaluation is done (above): four sections went, the rest earn their
 tokens, and run-to-run variance rules out finer prompt tuning on real conversations. The ~1pp
