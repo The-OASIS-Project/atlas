@@ -1,6 +1,6 @@
 # Server-Authoritative Conversation Persistence + Multi-Viewer Fan-Out
 
-**Status:** Planned, unstarted (untracked working doc). Author: Friday. 2026-08-26.
+**Status:** Shipped (first written 2026-08-26; built in phases from August to November 2026, each recorded in its own dated section below; Model C in §5 and satellite cross-device TTS in §12i stay deferred). Author: Friday.
 **Reviewed** by master-plan-reviewer + architecture-reviewer + correctness-reviewer (2026-08-26); all
 findings folded in below. Verdict: revise-then-ship; **Model A confirmed by all three**; direction and
 layering sound; the load-bearing additions are the client adopt-map (§6a), content fidelity (§6c),
@@ -788,3 +788,150 @@ fix is client-side: a **page-load-lifetime latch** `transcriptRestoredSincePageL
 socket — a hard refresh = fresh JS context = false again; a transient reconnect keeps it true) added as a third
 sufficient trigger for the full `load_conversation` on the first restore after any page load. `load_conversation`
 also sets `active_conversation_id` server-side, so it subsumes the re-anchor — no anchor lost. Client-only.
+
+## 17. Several sessions on one conversation: one turn at a time, and a history that follows it (PR #107 2026-11-12, PR #121 2026-11-17, PR #123 2026-11-17, PR #129 2026-11-18)
+
+§1–§16 made the server the one writer and fanned every saved row out to each viewer, for display. Each
+session's *model* history was still its own in-memory copy. This section records why the fix took the
+shape it did; the mechanics are in DAWN's
+[ARCHITECTURE.md](https://github.com/The-OASIS-Project/dawn/blob/main/ARCHITECTURE.md) ("One turn per
+conversation", the lease in the lock-ordering section), the `turn_waiting` / `turn_unsent` frames (capability `turn_wait`) in
+[WEBSOCKET_PROTOCOL.md](https://github.com/The-OASIS-Project/dawn/blob/main/docs/WEBSOCKET_PROTOCOL.md),
+and the extraction parts in
+[memory.md](https://github.com/The-OASIS-Project/dawn/blob/main/docs/arch/subsystems/memory.md).
+
+### The problem as observed
+
+Two live sessions on one stored conversation (two browsers, a browser and another client app, a messaging
+channel, a background job) each answered from their own copy, never picked up each other's rows, and could
+run turns at the same time. Three things followed:
+
+- **Wrong context.** A session's model answered without the other session's turns.
+- **Dropped reasoning.** Each session's next request differed from what a reload builds, so signed
+  reasoning replayed against a history it wasn't signed for; the provider drops it from the first mismatch
+  on (`llm_usage_log.binding_prefix_drops`), and the prompt cache goes with it. A later reload merged both
+  branches and kept dropping.
+- **Rows memory never read.** Extraction read the stale session's history and moved the cursor to that
+  history's highest id, past the other session's rows. Normal extraction never reads behind its cursor.
+
+Evidence on the developer's install at design time (counts only): 71 calls had recorded prefix drops over
+about seven weeks. 36 were the local microphone's session-less conversation, which is never shared: a
+separate cause, in an earlier window, with none since. About 20 more sat in that same window with no
+surface alternation, most likely the same cause. 13, in two conversations, fit this bug: a browser and
+another client alternating. Two more conversations alternated with no drop recorded. One skipped extraction
+range: 35 rows, 21 of them user or assistant, one a web-framed tool result.
+
+**All the damage seen was alternation** (A's turn, B's, A's), never two turns at once. So the catch-up is
+what fixes what was seen, and the catch-up is only safe with the lease: without one order of writes, two
+sessions can't both append. They shipped in one PR for that reason.
+
+### Why a lease per conversation
+
+Turns were already serialized per session (the turn queue), not per conversation. Rejected shapes:
+
+- **Append each saved row into every session holding the conversation.** Needs one-writer-at-a-time
+  anyway, writes into idle sessions' histories from writer threads (the WebSocket thread included), and
+  must render each row as a reload does (folding context rows into a question already appended) and fan
+  out retractions and compactions too: a second renderer, where pulling at turn start reuses the loader.
+- **One shared history object per conversation.** Exact, but every per-surface piece of state riding on
+  the history (prefix turn records, notices told, compaction workers, parked messages, tool-result trees)
+  would have to be split out of it: a rewrite of the session unit.
+- **One session, several connections.** Fixes one browser in two tabs, not two clients with different
+  surfaces and directions; writers outside sessions (jobs, research, channels) still need the ordering.
+- **A lease taken around each insert** (the first draft). A post from the scheduler would block behind a
+  long reply, and two turns each posting into the other's conversation would deadlock.
+
+### Why a turn waits and a post never does
+
+A turn waits on its own thread with no lock held. A post from outside a turn (a job's report, the research
+note, a channel message DAWN sent) is written at once when the conversation is free, otherwise queued on the
+lease and written by the holder's release **before** the lease is handed on, so no turn's rows interleave
+with it and no writer outside a turn can stall or deadlock. A post into the posting turn's own conversation
+(a channel message sent from that channel's turn) queues too: the outbound message goes out at once, only
+its row waits, and every session, the poster's included, picks it up by catch-up next turn. At shutdown
+queued posts are written anyway: losing the record of a message already sent is the worse outcome.
+
+There is no automatic release of a hung holder: releasing early is exactly what lets two turns interleave.
+Instead a waiter logs one ERROR naming the holder after `[jobs] max_runtime_sec`, a waiter whose client is
+gone stops waiting after the same time, and the user can stop the other reply.
+
+**Messaging tries and parks.** The design had the channel worker wait and log the wait; it was built
+otherwise in the same PR. One worker answers every channel, so waiting would hold every other channel behind
+one WebUI reply. It tries the lease and parks a message for a held conversation (16 per channel, 64 in all,
+rechecked every 250 ms, run in arrival order); past the cap a message is dropped with a warning.
+
+### Catch-up by stored point
+
+A session records the point its history was built at, read in one indexed query, and compares it when a
+turn begins holding the lease. Each field is there because it changes what a reload builds:
+
+| Field | Moves when | Result |
+|---|---|---|
+| newest row id | rows were added | append them, rendered as a reload renders them |
+| in-force record | a surface switch appends its standing directions | still an append; the stored record is taken onto the prefix message |
+| compaction watermark | another session's compaction | rebuild |
+| reasoning floor, floor pending | a boundary, an inline-tools rejection, a forget's withdrawal | rebuild (blocks below the floor stop replaying) |
+| frozen prompt, tool set | a freeze by the other session | rebuild |
+
+A bare row cursor, the first design, misses every change behind the newest recorded row: a compaction, a floor raise or
+a withdrawal changes rows the history already holds. Rebuilds beyond the table: a newest row lower than
+recorded (a row taken back), a history already holding a newer row than its point, a summary with no
+question yet to stand in front of, and any change to the point between reading the tail and appending it.
+
+**Precondition: live equals reload.** Appending a tail equals a reload only if a session's own turns leave
+its live history serializing exactly as a reload would. That needed live tool messages stamped with their
+row ids in the reload's key order (Chat Completions now matches byte for byte, as Claude and Responses
+already did) and a reply completed before a Stop joining the live history. The deciding test: two sessions
+alternating every turn kind, with a deferred post, a compaction, a reasoning boundary, a retraction and a
+withdrawal by the other session; after each catch-up the live history serializes equal to a fresh reload
+through all three request builders.
+
+**A failed catch-up leaves the point unknown.** If the tail or the rebuild can't be read, the turn runs on
+the history it has; recording the turn-end point then would claim the history holds rows it lacks, and every
+later turn would skip them. So the point is cleared and the next turn rebuilds. The turn-end point is read
+before queued posts are written, so everyone, the origin included, pulls those posts next turn.
+
+Cost for a single session: one uncontended lock operation and one small indexed read at turn begin and end.
+Live, two clients alternating appended each other's rows with no rebuilds and each read the prompt cache the
+other had written; a Telegram channel and the WebUI on one conversation held 95% and 98% cache coverage.
+
+Accepted: the stored-blocks load budget (8 MiB) is computed over what is loaded, so past it a tail can keep
+blocks a full reload would cut. Two sessions on different models drop each other's blocks as model drops,
+not prefix drops: correct as is.
+
+### Extraction over a shared conversation
+
+The guard shipped first (PR #107): it closes a silent loss with or without the lease, and stays needed after
+it, since a session idle while the other writes still extracts from its copy when the user switches away,
+and a compaction takes rows out of a live history. It compares by id set, not by count: a count can be
+fooled when an extra row on one side offsets a missing one on the other. Measured on the install: under 3 ms
+for the largest conversation (272 rows); the stored taint check over 1.7 MB of tool results went from
+0.07 ms (tool rows unread) to 6 ms, and 0 of 5,563 tool rows were classified differently with and without
+its no-frame gate.
+
+### Repair of stored damage
+
+- **Reasoning floor.** One migration (schema v116) raises the floor to the newest row for every conversation
+  the usage log records drops for, and never lowers one. Earlier turns then replay text and tool calls only,
+  which is what the provider was already keeping. On the install, five conversations had recorded drops and
+  three of them were below their newest row (counted at design time); the migration ran in about 15 ms. Its reach is the log's retention; conversations that
+  alternated with no recorded drop were deliberately left alone (no evidence they drop, and a raised floor
+  costs reasoning). One found later can be raised by hand.
+- **A skipped range.** An admin command, not a migration: nothing recorded what an old extraction read, and
+  no install's ids belong in shipped code. It reads only a range behind the cursor, leaves both cursors, and
+  writes no summary or title (a second summary would add a second recent-conversation entry). Its outside
+  kind covers every row through the range's end, not just the range, since a reply inside it can restate a
+  page read just before; there is no override. A durable range record, not the dry run, prevents learning
+  twice: the original run's provenance already covers the range, so it can't serve. The consolidator follows
+  the setting rather than forcing the agent path for undo. Run once on the install for its one range: a
+  tainted batch in the Learned tab, a repeat refused as an overlap.
+
+### Left out, deliberately
+
+Self-healing a reported prefix mismatch at runtime (it would hide a DAWN bug after its first report); a
+detector of past skipped ranges (nothing recorded what old extractions read, and after the guard it can't
+recur); live stream fan-out of another session's reply to the waiting one (display only; `message_appended`
+covers the result); one shared compaction (each session may summarize ahead, and only the first applied
+counts); the session-less local-microphone drops, a separate cause. The WebUI's stop-other-reply offer
+appears after 5 s (`stop_after_ms`): a reply's first tokens normally arrive sooner, and stopping another
+client's reply is a deliberate act.
