@@ -1,7 +1,7 @@
 # Cross-Encoder Reranker Investigation
 
 **Status**: Investigated, dropped May 2026.
-**Author**: Implementation by Claude Code (Sonnet 4.6 + Opus 4.7); decisions by Kris Kersey.
+**Decisions**: Kris Kersey.
 
 ## Summary
 

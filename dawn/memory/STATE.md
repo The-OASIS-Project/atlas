@@ -53,8 +53,9 @@ compared the two; that was wrong. Current internal numbers: LoCoMo reach 91.7%, 
 
 ## Retrieval program: paused
 
-Retrieval tuning stopped on 2026-05-17 at 0.7324 `recall_generation`, leader-comparable (Haiku
-4.5 extraction). A profile of where each gold answer's words appear in the memory text, run on
+Retrieval tuning stopped on 2026-05-17. The score then was 0.7324 `recall_generation`,
+leader-comparable, with Haiku 4.5 extraction; that figure is history. The baseline to compare
+against now is the Haiku 5.5 one under "Where it stands" (0.7689; 0.754 on current code). A profile of where each gold answer's words appear in the memory text, run on
 a 231-question LoCoMo smoke (generation, not the comparable n=1536 run), found them in facts for
 30.3% of questions, in summaries for 7.8%, in source excerpts for 6.9%, and **nowhere for
 52.8%**: the facts weren't extracted. These are shares of all 231 questions profiled (the 18
