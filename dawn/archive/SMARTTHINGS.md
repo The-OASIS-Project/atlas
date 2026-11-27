@@ -206,24 +206,26 @@ The 403 Forbidden error likely occurs because:
 
 ## Recommended Next Steps
 
-1. **Use PAT-based approach** (simpler but less elegant):
+*Annotated 2026-11-28 against the code; unmarked items are still open as written.*
+
+1. **Use PAT-based approach** (simpler but less elegant): *(dropped: the SmartThings tool was removed in `dd89cf9c`; Home Assistant covers these devices)*
    - Generate a PAT at https://account.smartthings.com/tokens
    - Store in `secrets.toml` as `personal_access_token`
    - Tokens now expire after 24 hours (changed December 2024)
    - Would need token refresh mechanism or user re-authentication
 
-2. **Implement webhook verification** (if continuing with OAuth):
+2. **Implement webhook verification** (if continuing with OAuth): *(dropped: the SmartThings tool was removed in `dd89cf9c`; Home Assistant covers these devices)*
    - Add `/smartthings/webhook` endpoint handler
    - Handle CONFIRMATION lifecycle events
    - Make GET request to `confirmationUrl` to verify
    - Check if `targetStatus` changes from "PENDING"
    - Re-test OAuth flow
 
-3. **Contact SmartThings developer support**:
+3. **Contact SmartThings developer support**: *(dropped: the SmartThings tool was removed in `dd89cf9c`; Home Assistant covers these devices)*
    - Ask about OAuth app approval process for 3rd party apps
    - Confirm whether webhook verification is required for OAuth
 
-4. **Consider SmartThings Edge drivers**:
+4. **Consider SmartThings Edge drivers**: *(dropped: the SmartThings tool was removed in `dd89cf9c`; Home Assistant covers these devices)*
    - Alternative integration method
    - Runs locally on SmartThings Hub
    - No OAuth needed

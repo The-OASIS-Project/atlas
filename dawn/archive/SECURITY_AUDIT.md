@@ -300,7 +300,9 @@ To fully secure MQTT:
 - DoS attacks observed in practice
 
 **Future mitigation options**:
-1. LLM call counter (protect API costs)
+*Annotated 2026-11-28 against the code; unmarked items are still open as written.*
+
+1. LLM call counter (protect API costs) *(since shipped: `[llm] rate_limit_rpm`, `src/llm/llm_rate_limit.c`)*
 2. Max connections per IP
 3. Per-client message rate limiting
 

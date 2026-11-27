@@ -702,12 +702,14 @@ Build: `make -C build-debug test_plan_executor && ./build-debug/tests/test_plan_
 
 ## Future Enhancements (Not in v1)
 
+*Annotated 2026-11-28 against the code; unmarked items are still open as written.*
+
 | Enhancement | Description |
 |------------|-------------|
 | **Named plans** | Store reusable plans (e.g., "goodnight routine") that can be triggered by name |
 | **Plan templates** | User-defined plan templates with parameter substitution |
 | **Numeric expressions** | `varname.gt:5`, `varname.lt:100` for numeric comparisons |
-| **JSON field access** | `varname.field.subfield` for structured result extraction |
+| **JSON field access** | `varname.field.subfield` for structured result extraction *(partly shipped: one level, `$var.field` / `{{var.field}}`, in `src/tools/plan_executor.c`; not built: nested `.field.subfield`)* |
 | **Plan review UI** | WebUI displays the plan steps before execution for user approval |
 | **Parallel call steps** | `{"type": "parallel", "calls": [...]}` — if implemented, must delegate to `llm_tools_execute_all()` to preserve parallel/sequential safety classification |
 | **Lua fallback** | For plans that exceed the JSON DSL's expressiveness, optional Lua sandbox (~200KB) |

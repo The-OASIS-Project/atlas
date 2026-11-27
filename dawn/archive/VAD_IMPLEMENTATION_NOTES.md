@@ -80,9 +80,11 @@ Created comprehensive test program (`tests/test_vad_models.c`) to compare three 
 
 ### Next Steps (Week 1 Day 2)
 
-1. Add VAD initialization to `dawn.c` main()
-2. Integrate VAD into state machine (wake word detection use case)
-3. Implement reset policy at state transitions
+*Annotated 2026-11-28 against the code; unmarked items are still open as written.*
+
+1. Add VAD initialization to `dawn.c` main() *(since shipped: `vad_silero_init()` in `src/dawn.c`)*
+2. Integrate VAD into state machine (wake word detection use case) *(since shipped: the SILENCE → WAKEWORD_LISTEN transition in `src/dawn.c`, see ARCHITECTURE.md § State Machine)*
+3. Implement reset policy at state transitions *(since shipped: `vad_silero_reset()` at state changes in `src/dawn.c`)*
 4. Set up 48-hour stress test
 
 ---

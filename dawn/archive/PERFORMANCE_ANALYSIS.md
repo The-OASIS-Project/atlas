@@ -260,8 +260,10 @@ From "Cracking the <1-second Voice Loop" (30+ Stack Benchmarks):
 
 ## Future Optimization Roadmap
 
+*Annotated 2026-11-28 against the code; unmarked items are still open as written.*
+
 ### Phase 1: Local LLM Integration (Priority)
-**Goal:** Replace cloud LLM with local model on Jetson Orin
+**Goal:** Replace cloud LLM with local model on Jetson Orin *(partly shipped: local llama.cpp/Ollama models through `[llm] type = "local"` and `[llm.local] endpoint` (`src/config/config_parser.c`); not built: routing by query complexity — the only cloud↔local switch is the outage fallback in `src/llm/llm_local_fallback.c`)*
 
 **Tasks:**
 1. Integrate llama.cpp with CUDA support
@@ -284,7 +286,7 @@ From "Cracking the <1-second Voice Loop" (30+ Stack Benchmarks):
 ---
 
 ### Phase 2: Streaming LLM Response Processing
-**Goal:** Start TTS before LLM completes response
+**Goal:** Start TTS before LLM completes response *(since shipped: `src/llm/llm_streaming.c` feeding `common/src/utils/sentence_buffer.c`)*
 
 **Tasks:**
 1. Implement streaming token processing from LLM
@@ -303,7 +305,7 @@ From "Cracking the <1-second Voice Loop" (30+ Stack Benchmarks):
 ---
 
 ### Phase 3: Multi-Client Network Architecture
-**Goal:** Non-blocking ESP32 client handling
+**Goal:** Non-blocking ESP32 client handling *(since shipped: `src/core/worker_pool.c` and `src/core/session_manager.c`; remote clients connect over the DAP2 WebSocket)*
 
 **Tasks:**
 1. Implement worker thread pool (from `remote_dawn/dawn_multi_client_architecture.md`)
@@ -322,7 +324,7 @@ From "Cracking the <1-second Voice Loop" (30+ Stack Benchmarks):
 ---
 
 ### Phase 4: LLM-Agnostic Tooling
-**Goal:** Support multiple LLM providers with native tool calling
+**Goal:** Support multiple LLM providers with native tool calling *(since shipped: native tool calling for every provider, `src/llm/llm_tools.c`; the `<command>`-tag fallback in task 1 was later removed — model text is never parsed for commands)*
 
 **Tasks:**
 1. Implement dual-path command system:

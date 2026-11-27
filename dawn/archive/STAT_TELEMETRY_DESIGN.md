@@ -213,8 +213,10 @@ Compile-time gated. To remove: revert the four wiring edits (`DawnTools.cmake` b
 
 ## §12. Future work
 
+*Annotated 2026-11-28 against the code; unmarked items are still open as written.*
+
 - **~~True `trend` series~~ — SHIPPED (follow-on to the initial ship).** `trend` is now a real chartable per-interval series (`stat_db_series()` + copy-exact JSON output + render_visual chaining), un-aliased from `history`; power/voltage added as chartable metrics. See the tool section above. Unit-tested (grouping cap, integer-ceiling, aligned-end no-overrun, NULL-gap-not-zero, avg-only metrics). Remaining series follow-ups: a live high-resolution ring buffer (today only 15-min DB buckets exist, so "last hour" is a coarse ~4-point chart), and an optional multi-metric single-call overlay.
-- **Proactive telemetry alerts** — a background threshold-watch (battery/temp) that fires via the scheduler/notification path so Friday warns *without being asked*. The natural Phase 2; the live cache here is what it would poll.
+- **Proactive telemetry alerts** — a background threshold-watch (battery/temp) that fires via the scheduler/notification path so Friday warns *without being asked*. The natural Phase 2; the live cache here is what it would poll. *(since shipped: SAGE threshold watches on the STAT signals (`stat.battery.soc`, `stat.system_temp`, `stat.batt_temp`, ...) in `src/core/attention/attention_catalog.c`, set through the `attention` tool)*
 - **Per-rail power** — a per-rail breakdown over STAT's `SystemPower`/INA3221 for "what's drawing the most?" (distinct from the aggregate `power` metric now chartable via `trend`).
 - **Finer history granularity** — the 15-min bucket is the maintenance-interval piggyback; a config'd finer cadence (own timer) if telemetry ever needs sub-15-min resolution.
 - **Tool-registry deep-copy** (an open item) — the registry shallow-copies metadata (retains the caller's `.rodata` pointers), a blocker for the future loadable-`.so` tool modules. The `tool_effective_description` registry-read path (§9) is aligned with, and rides on, that eventual change.

@@ -219,12 +219,14 @@ Phase 5 (June 2026) retired fork-on-compaction in favor of the in-conversation w
 
 Observed during live testing with local Qwen 35B-A3B on 131K context.
 
+*Annotated 2026-11-28 against the code; unmarked items are still open as written.*
+
 | Item | Description |
 |------|-------------|
 | **Local summarization timeout** | `summarization_timeout_ms` (180s) is too generous for local models. Add `local_summarization_timeout_ms` config (default ~30s) or auto-scale based on provider type. Cuts worst case from ~6min to ~1min. |
 | **Skip LLM levels for large prompts on local** | When serialized conversation exceeds ~32KB and provider is local, start at L3 directly. Pre-flight size check before entering the escalation loop. |
 | **Don't async-compact against busy local LLM** | Async compaction contends with the foreground conversation for the same local LLM endpoint. Check if the local LLM is actively serving a foreground request (via `llm_streaming_active` or a semaphore) and defer async trigger until idle. Not an issue for cloud providers. |
-| **Extract compaction helpers to separate file** | `llm_context.c` is at ~1860 lines. Extract `compact_with_llm`, `compact_deterministic`, `calculate_compaction_target`, `estimate_tokens_range`, and the async functions into `llm_context_compact.c` with a shared `llm_context_internal.h`. Also eliminates the test impl duplication (tests link against the real helpers). |
+| **Extract compaction helpers to separate file** | `llm_context.c` is at ~1860 lines. Extract `compact_with_llm`, `compact_deterministic`, `calculate_compaction_target`, `estimate_tokens_range`, and the async functions into `llm_context_compact.c` with a shared `llm_context_internal.h`. Also eliminates the test impl duplication (tests link against the real helpers). *(partly shipped: the target, range estimate, deterministic summary and level ladder moved to `src/llm/llm_compaction.c` (`llm_compaction_target_tokens`, `llm_compaction_estimate_range`, `llm_compaction_deterministic`, `llm_compaction_summarize`) with `llm_compaction_range.c`; not built: `compact_with_llm` and its config builder are still static in `src/llm/llm_context.c`)* |
 | **Cache running token estimate** | `estimate_tokens_range` walks every message on every trigger check. Cache the running total and update incrementally on `session_add_message`. |
 | **History generation counter** | Replace raw `snapshot_history` pointer comparison with a monotonic counter bumped on conversation reset. Eliminates theoretical ABA risk from malloc reuse. |
-| **Strip image content before summarization** | Claude Haiku returns HTTP 400 when the conversation being summarized contains image content blocks. Strip image references from `to_summarize` before passing to `compact_with_llm`. |
+| **Strip image content before summarization** | Claude Haiku returns HTTP 400 when the conversation being summarized contains image content blocks. Strip image references from `to_summarize` before passing to `compact_with_llm`. *(since shipped: `compact_with_llm` runs `llm_history_strip_vision_content()` on the summary input, `src/llm/llm_context.c`)* |

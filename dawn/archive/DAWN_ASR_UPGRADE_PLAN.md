@@ -221,13 +221,15 @@ Before replacing a working system, we must prove the replacement is superior thr
 
 ### Recommendations for Future Phases
 
+*Annotated 2026-11-28 against the code; unmarked items are still open as written.*
+
 **Phase 2 Decision: DEFER Streaming Optimization**
 - Whisper base already achieves 2.7x realtime performance (RTF 0.365)
 - Current batch processing is sufficient for voice assistant use case
 - 1.8-second processing time for 5-second utterance provides acceptable UX
 - Focus engineering effort on other system improvements
 
-**Phase 3 Decision: DEFER Advanced VAD**
+**Phase 3 Decision: DEFER Advanced VAD** *(since shipped: ML VAD — Silero, `common/src/asr/vad_silero.c` with `models/silero_vad_16k_op15.onnx`)*
 - Current RMS-based VAD is adequate for controlled environment
 - False positive rate is low in practice
 - ML-based VAD adds complexity without clear ROI at this scale

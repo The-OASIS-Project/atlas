@@ -1289,9 +1289,11 @@ the link-local section above (`ProtectHome=tmpfs` + `BindReadOnlyPaths`, kept in
 
 ## Deferred / future (not shipped)
 
+*Annotated 2026-11-28 against the code; unmarked items are still open as written.*
+
 - **`styledPrompt`** (themed replacement for native `prompt`/`confirm`): set-branch still uses
   `window.prompt`. Deferred to the Odysseus Tier-0 batch where the shared primitive is built once
-  for all native-dialog sites.
+  for all native-dialog sites. *(since shipped: `DawnDialog.prompt` / `DawnDialog.confirm` in `www/js/ui/dialog.js`, used by the set-branch flow in `www/js/ui/code-projects.js`)*
 - **Top-level installer integration:** the cbm-mcp sandbox grant is automated in
   `services/cbm-mcp/install.sh --local-roots`, but wiring it fully into the top-level DAWN
   installer (one end-to-end step) is still possible polish.

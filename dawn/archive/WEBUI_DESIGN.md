@@ -1286,9 +1286,11 @@ typedef struct {
 
 ### Future Enhancements
 
-1. **HTTPS support** via libmicrohttpd SSL
-2. **Basic auth** or token-based authentication
-3. **Rate limiting** to prevent abuse
+*Annotated 2026-11-28 against the code; unmarked items are still open as written.*
+
+1. **HTTPS support** via libmicrohttpd SSL *(since shipped: `[webui] https`, `ssl_cert_path`, `ssl_key_path` in `src/config/config_parser.c`, served by libwebsockets rather than libmicrohttpd)*
+2. **Basic auth** or token-based authentication *(since shipped: user accounts with a login page and session token — `POST /api/auth/login` in `src/webui/webui_http.c`; see USER_AUTH_DESIGN.md)*
+3. **Rate limiting** to prevent abuse *(partly shipped: per-IP login rate limiting (`LOGIN_RATE_LIMIT_SLOTS`, `src/webui/webui_http.c`); not built: a per-IP limit on WebSocket connections)*
 4. **CORS configuration** for cross-origin access
 
 ---
@@ -1493,14 +1495,16 @@ session_manager_cleanup();     // Now safe to clean up sessions
 
 ## Future Enhancements
 
+*Annotated 2026-11-28 against the code; unmarked items are still open as written.*
+
 ### UI/UX Enhancements
 
-1. **Multi-room visualization**: Show all active satellites
-2. **Command history**: Browsable transcript history
+1. **Multi-room visualization**: Show all active satellites *(partly shipped: the admin Satellites panel lists every satellite with its online state, `www/js/admin/satellites.js`; not built: a multi-room visualization)*
+2. **Command history**: Browsable transcript history *(since shipped: the conversation history panel, `www/js/ui/history.js`)*
 3. **Voice activity display**: Show who's speaking
-4. **Theme customization**: User-selectable colors
-5. **PWA support**: Installable web app
-6. **Streaming responses**: Show LLM text as it generates
+4. **Theme customization**: User-selectable colors *(since shipped: per-user `theme` in `user_settings`, `src/auth/auth_db_schema.c`)*
+5. **PWA support**: Installable web app *(since shipped: `www/manifest.json`)*
+6. **Streaming responses**: Show LLM text as it generates *(since shipped: `stream_start` / `stream_delta` / `stream_end` frames, `docs/WEBSOCKET_PROTOCOL.md`)*
 
 ---
 

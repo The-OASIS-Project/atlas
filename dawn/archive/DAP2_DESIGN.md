@@ -1195,8 +1195,10 @@ sudo usermod -aG video,render $USER
 
 Based on real-world measurements and user feedback:
 
+*Annotated 2026-11-28 against the code; unmarked items are still open as written.*
+
 1. **mDNS discovery**: Daemon advertises `_dawn._tcp.local`
-2. **TLS encryption**: Certificate-based authentication
+2. **TLS encryption**: Certificate-based authentication *(partly shipped: TLS/WSS from the Tier 1 satellite with server-certificate verification — `[server] ssl`, `ssl_verify`, `ca_cert_path` in `dawn_satellite/src/satellite_config.c`; not built: client-certificate (mTLS) authentication — satellites still authenticate with the shared `registration_key` and a per-device `reconnect_secret`)*
 3. **UDP audio streaming**: Only if TCP latency >150ms p95
 
 ---
@@ -1401,6 +1403,8 @@ name = "Guest Room"
 | **Satellite Identity** | UUID + name + location | Session tracking, conversation history |
 
 ### Still Open (Minor)
+
+*Annotated 2026-11-28 against the code; unmarked items are still open as written.*
 
 1. **LLM context per satellite**: Should conversation history have a maximum length per satellite?
 2. **Model distribution**: How to push model updates to satellites?

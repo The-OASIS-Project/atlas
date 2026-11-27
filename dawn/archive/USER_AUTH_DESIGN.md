@@ -4291,9 +4291,11 @@ session_t *session_lookup(const char *token) {
 
 ## Open Questions
 
-1. Should conversation history be per-user or shared?
+*Annotated 2026-11-28 against the code; unmarked items are still open as written.*
+
+1. Should conversation history be per-user or shared? *(decided: per-user — `conversations.user_id NOT NULL` in `src/auth/auth_db_schema.c`)*
 2. Should there be a "family" mode where everyone shares settings?
-3. How to handle ESP32 devices - separate "device" accounts or regular users?
+3. How to handle ESP32 devices - separate "device" accounts or regular users? *(decided: neither — satellites, ESP32 included, are device rows in `satellite_mappings` (with a `tier`) mapped to a regular user by `user_id`, `src/auth/auth_db_schema.c`)*
 4. Should admin be able to impersonate other users for debugging?
 5. ~~Should sessions persist across DAWN restarts?~~ **Resolved**: Yes, SQLite `sessions` table persists automatically.
 

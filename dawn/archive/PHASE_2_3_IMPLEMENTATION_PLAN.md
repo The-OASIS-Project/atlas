@@ -730,6 +730,8 @@ void chunking_manager_cleanup(chunking_manager_t *cm);
 
 ## Future Enhancements (Post-Phase 2/3)
 
+*Annotated 2026-11-28 against the code; unmarked items are still open as written.*
+
 1. **Adaptive Thresholds**
    - Learn optimal chunk parameters from user behavior
    - Adjust pause threshold based on speaking rate
@@ -745,7 +747,7 @@ void chunking_manager_cleanup(chunking_manager_t *cm);
    - Detect user frustration/urgency
    - Adjust response tone accordingly
 
-4. **GPU Acceleration**
+4. **GPU Acceleration** *(partly shipped: Whisper on CUDA (`GGML_CUDA`, any `[asr] model` size); not built: Silero VAD on the GPU — `common/src/asr/vad_silero.c` runs on the CPU)*
    - Move Silero VAD inference to GPU (if available)
    - Enable Whisper small with CUDA (best accuracy)
    - Requires CUDA build testing on Jetson

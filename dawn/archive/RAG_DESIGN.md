@@ -518,9 +518,11 @@ All 123 assertions passing (2026-03-12). Build: `make -C build-debug test_docume
 
 ## Future Considerations (Not in v1)
 
+*Annotated 2026-11-28 against the code; unmarked items are still open as written.*
+
 - **Named collections** — group documents by topic, search within a collection
 - **Re-indexing** — re-chunk and re-embed when model or chunk settings change
 - **OCR** — extract text from scanned PDFs (Tesseract)
 - **Image extraction** — charts and figures from documents (ties into vision)
-- **Incremental updates** — append pages to existing document without full re-index
+- **Incremental updates** — append pages to existing document without full re-index *(partly shipped: `document_manage` `append` and `edit` change a stored document in place, keeping its id (`document_doc_update` / `document_note_update`, `src/tools/document_index_pipeline.c`); not built: an append that doesn't re-chunk and re-embed the whole document)*
 - **FAISS index** — for collections with 10k+ chunks where brute-force cosine is too slow

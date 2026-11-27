@@ -266,11 +266,13 @@ Target results:
 
 ## Recommended Next Steps
 
+*Annotated 2026-11-28 against the code; unmarked items are still open as written.*
+
 1. **Download Q4_K_M model**
 2. **Apply optimized parameters** (use command above)
 3. **Run benchmark** (`./test_llama_performance.sh`)
 4. **Verify 25+ tokens/sec** target achieved
-5. **Integrate into DAWN** (replace cloud LLM calls)
+5. **Integrate into DAWN** (replace cloud LLM calls) *(since shipped: `[llm] type = "local"` with `[llm.local] endpoint`, `src/llm/llm_local_provider.c`)*
 
 ---
 

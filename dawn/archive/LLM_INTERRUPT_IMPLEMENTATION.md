@@ -410,11 +410,13 @@ If user speaks briefly without saying wake word, TTS pauses then resumes. This i
 
 ## Future Enhancements (NOT IMPLEMENTED)
 
+*Annotated 2026-11-28 against the code; unmarked items are still open as written.*
+
 - Command queuing for interrupt commands
-- Timeout mechanism using CURL callback
-- Metrics for LLM call duration and interruption frequency
+- Timeout mechanism using CURL callback *(since shipped: `CURLOPT_TIMEOUT_MS` from `[network] llm_timeout_ms` plus a low-speed timeout on every provider request, e.g. `src/llm/llm_claude.c`)*
+- Metrics for LLM call duration and interruption frequency *(partly shipped: LLM time to first token and total time (`metrics_record_llm_total_time`, `include/ui/metrics.h`); not built: a count of LLM interruptions — the only interrupt counter is `bargein_count` for TTS)*
 - Different interrupt actions (abort vs skip to next sentence)
-- Vision image support in threaded version (currently disabled)
+- Vision image support in threaded version (currently disabled) *(since shipped: vision goes through native tool calling, the `viewing` tool in `src/tools/viewing_tool.c`)*
 
 ---
 

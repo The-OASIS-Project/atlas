@@ -1595,9 +1595,11 @@ drop the inline fallback.
 
 #### Open decisions
 
+*Annotated 2026-11-28 against the code; unmarked items are still open as written.*
+
 - **link-attempts wire format** — aligned text columns (operator-readable)
   vs JSON-lines (scriptable).  Leaning text for v1; revisit if tooling
-  wants to parse it.
+  wants to parse it. *(decided: aligned text columns — `messaging_engine_link_attempts_text()` in `src/messaging/messaging_engine_channels.c`)*
 - **WebUI cross-user view for admins** — v1 keeps the WebUI panel strictly
   user-scoped (your own channels) and pushes cross-user management to
   `dawn-admin`.  An admin "all channels" WebUI view is deferred unless
@@ -1808,10 +1810,12 @@ Resolved during implementation:
 
 Still open (left to future decision):
 
+*Annotated 2026-11-28 against the code; unmarked items are still open as written.*
+
 - Should there be a "channel groups" abstraction for fan-out (one
   briefing → all of the user's channels at once)? Defer to v2.
 - Should chat-app outbound preserve markdown / mentions / formatting?
-  v1 says no — plain text. Revisit when v2 enables rich formatting.
+  v1 says no — plain text. Revisit when v2 enables rich formatting. *(decided: markdown is rendered per provider — `src/messaging/messaging_format.c` (plain/Discord/Slack) and `messaging_format_telegram.c` (Telegram HTML))*
 - Should there be a per-channel "require re-confirm for destructive
   tools" flag, on top of the existing two-step-confirm on the tools
   themselves? Defense in depth vs friction trade-off.
