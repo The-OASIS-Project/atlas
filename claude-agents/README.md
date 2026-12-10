@@ -6,7 +6,14 @@ project specifics (conventions, target platform, error scheme, attack surface) f
 repo's own docs at runtime rather than hardcoding them.
 
 Drop them in `~/.claude/agents/` (user scope, all projects) or a project's `.claude/agents/`
-(project scope).
+(project scope). Copy them again after a change here, so an installed copy doesn't drift from
+this one.
+
+DAWN's agent gateway also reads them from here, from this repo's `main` branch, for its coding
+agents: the agents a repo's review procedure lists (`.claude/skills/review/SKILL.md`) are given to
+the agent as subagents, from their name, description, tools and text only (no `model`, `memory`
+or other keys). A change merged here reaches coding agents at their next task. See
+[DAWN's agent gateway](https://github.com/The-OASIS-Project/dawn/tree/main/services/agent-gateway).
 
 ## The agents
 
