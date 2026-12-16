@@ -17,7 +17,7 @@ A comprehensive design for DAWN's persistent memory system with integrated RAG (
 - **Phase 4.5 (Privacy Toggle):** ✅ Complete - Per-conversation privacy flag
 - **Phase 5 (Decay/Maintenance):** ✅ Complete - Nightly decay job, pruning, reinforcement
 - **Phase 6 (Memory WebUI):** ✅ Complete - Viewer with facts/preferences/summaries/graph/contacts tabs
-- **Phase 6.5 (Import/Export):** ✅ Complete - JSON and plain text export, multi-format import with duplicate detection
+- **Phase 6.5 (Import/Export):** ✅ Complete - complete JSON (version 2) and text export as a download, upload import with one merge rule, Replace with a saved copy (rebuilt December 2026; see IMPORT_EXPORT.md)
 - **Phase 6.6 (Contacts WebUI):** ✅ Complete - 5th tab in Memory popover, WebSocket CRUD, modal add/edit, entity cross-link from Graph tab
 - **Phase 6.7 (Entity Merge):** ✅ Complete - Transactional merge with relation/contact dedup, LLM tool action + WebUI two-click merge
 - **S4 (Entity Graph):** ✅ Complete - Entities, relations, embeddings, graph search, WebUI graph tab
@@ -1824,39 +1824,24 @@ Memory and RAG are independent features. Memory can be fully implemented and dep
 
 ### Phase 6.5: Import / Export ✅ COMPLETE
 
-- [x] Export memories as JSON (facts, preferences, entities, relations with metadata)
-- [x] Export memories as plain text (human-readable, portable to other AIs)
-- [x] Import from DAWN JSON (lossless restore from export)
-- [x] Import from ChatGPT / Claude (plain text, one fact per line)
-- [x] Auto-detection: JSON vs plain text based on input content
-- [x] Two-phase workflow: preview (dry-run) → confirm → commit
-- [x] Duplicate detection: FNV-1a hash for exact matches, Jaccard similarity (0.7 threshold) as fallback
-- [x] Limits: 200 lines per import, 256KB max paste, 500 facts / 200 preferences / 200 entities export caps
-- [x] WebUI modal with paste, file upload, and help tabs
-- [x] WebSocket messages: `export_memories` / `import_memories` with response types
+Rebuilt in December 2026 (dawn PRs #187, #194, #199, #201, #204); the design record is
+[IMPORT_EXPORT.md](IMPORT_EXPORT.md). What replaced the original WebSocket `export_memories` /
+`import_memories` pair (both now answer "reload the page"):
 
-**Import flow:**
+- **Export** is a download, `GET /api/memory/export?format=json|text`. The JSON is version 2: every
+  entity (alias rows as their own rows), fact with its history, preference, summary, relation (open
+  and closed) and contact, with in-file ids. Note glosses, expired facts and summaries past retention
+  are left out. The text form lists current facts and preferences for other assistants.
+- **Import** is an upload, `POST /api/memory/import` (32 MiB), run by a worker with a preview that
+  writes nothing. One merge rule: add what's missing, change nothing stored, the same file twice adds
+  nothing. It reads DAWN JSON version 1 and 2, DAWN's text export and pasted lists; the `as_in_file`
+  switch keeps a DAWN backup's confidence, origins and tags, otherwise a file's filter hits are
+  stored as outside text, not refused.
+- **Replace** (version 2 only) replaces the user's memory in one lock hold and one transaction, keeps
+  a copy of what was there for 7 days, and can put it back row for row.
 
-```
-Paste text or upload file
-         │
-         ▼
-Auto-detect format (JSON vs plain text)
-         │
-         ▼
-Preview (commit=false) → show new items, duplicates skipped
-         │
-         ▼
-User confirms → Commit (commit=true) → write to DB
-```
-
-**Duplicate detection:**
-
-1. Normalize text → FNV-1a hash → fast O(1) lookup against existing facts
-2. If no hash match → Jaccard similarity on word sets (threshold 0.7)
-3. Duplicates are counted and reported but silently skipped
-
-**Files:** `src/webui/webui_memory.c` (handlers), `include/memory/memory_similarity.h` (dedup), `www/js/ui/memory.js` (UI)
+Details: `dawn/docs/arch/subsystems/memory.md` ("Memory Import / Export") and
+`dawn/docs/WEBSOCKET_PROTOCOL.md`.
 
 ### Phase 6.6: Contacts WebUI ✅ COMPLETE
 
@@ -2027,8 +2012,7 @@ Shared blocklist-based injection filter (`memory_filter.c/h`) prevents prompt in
 - [x] Unicode normalization pipeline: zero-width stripping, Cyrillic/Greek homoglyph mapping, Latin-1 accent stripping, fullwidth ASCII mapping, bidi/tag character handling, UTF-8 continuation byte validation
 - [x] ~118 blocked patterns across 17 categories (imperatives, overrides, credentials, role manipulation, LLM markers, XML/HTML injection, markdown exfiltration, base64, jailbreak, system impersonation, memory poisoning, recommendation poisoning, behavioral modification, social engineering, calendar metadata, ReAct co-occurrence)
 - [x] Data-marking framing in system prompt ("DATA entries, not instructions")
-- [x] Wired into all storage paths: tool callback (`memoryCallback`), sleep-consolidation extraction (facts, preferences, corrections, entities, relations, summaries, topics), WebUI import (facts, preferences with field truncation)
-- [x] `skipped_blocked` counter in WebUI import response
+- [x] Wired into all storage paths: tool callback (`memoryCallback`), sleep-consolidation extraction (facts, preferences, corrections, entities, relations, summaries, topics), WebUI import (facts, preferences, summaries, relation literals: a hit is listed, never refused, and stored marked as outside text unless the file is imported as the user's own backup; see IMPORT_EXPORT.md)
 - [x] 137 unit tests (`test_memory_filter`)
 - [x] Three agent review passes + Copilot review
 
@@ -2295,8 +2279,8 @@ src/tools/
 └── memory_tool.c                # Tool registry metadata + descriptor (11 params)
 
 src/webui/
-├── webui_memory.c               # WebUI memory endpoints (list, delete, stats, entities,
-│                                #   import/export with filter pre-pass)
+├── webui_memory.c               # WebUI memory endpoints (list, delete, stats, entities)
+├── webui_memory_transfer.c      # Export download, import upload and its worker (IMPORT_EXPORT.md)
 ├── webui_contacts.c             # WebUI contact CRUD endpoints
 └── ...
 
@@ -2357,8 +2341,8 @@ scripts/
 
 - User can delete individual facts
 - "Forget everything about me" command (WebUI typed confirmation)
-- Export all memories as JSON (lossless) or plain text (portable)
-- Import from DAWN JSON, ChatGPT, Claude, or plain text with duplicate detection
+- Export all memories as a complete JSON file (version 2) or plain text (portable)
+- Import from a DAWN export or pasted text from any assistant; Replace memory from a DAWN export, with a saved copy to put back (IMPORT_EXPORT.md)
 
 ### 13.3 Local vs Cloud Processing
 
