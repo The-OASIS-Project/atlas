@@ -988,14 +988,44 @@ local mic never run it.
 - **The colour.** Amber (`--warning`), not the stopped marker's grey: grey is 3.95:1 on the user bubble,
   under AA, and a fault is meant to be seen on coming back.
 
+### Messaging, and a re-engagement's retraction (PR #216, 2026-12-24)
+
+A Discord, Slack, Telegram or SMS turn already carried the verdict (an ordinary message is a kind-NULL
+question, so `turn_user_msg` is set); it just never acted on it. `messaging_engine_noreply.c` now does, in two
+halves: the mark, its row and a `conversation_messages_appended` refresh before the turn ends (the question
+must still be the turn's, and a turn waiting on the lease reloads from the DB), and the send after the
+conversation is released, so a slow Slack or SMS send never holds it. The refresh, not `turn_failed`: a
+WebUI viewer never rendered a messaging question, so there is no entry to mark; the refetch carries the
+`failed` field. A refusal added nothing, so it refreshes nothing.
+
+The reply never invites repeating something that may have happened. A reply-code turn's approved action has
+already run when its report fails, so it gets the action's own outcome line ("Done: the request you approved
+by code ran." / "did not complete."); a turn whose tools ran says some steps may have run and to check
+before asking again (`job_persist_ctx_t.rows`, the tool rows handed to the persist hook); only a turn that
+ran nothing says to try again, by reason. A failure the sender is told about slides the SMS window, so the
+retry needs no wake word. The same reasoning took "try again" off the WebUI's unavailable line. A reply-code
+turn's envelope is not marked: the outcome reaches the person directly, and the model can see an envelope
+with no reply after it.
+
+A failed job re-engagement now takes its envelope back. `retract_attempt` read `session_turn_question_id`,
+which never names an envelope, so it had never run, and each retry of an outage left another copy of the
+job's result for the model. The turn now holds the envelope it appended by identity (`turn_envelope`,
+released with the turn), and both the lookup and the live rollback use it: a scan for the newest envelope
+could name an earlier turn's when this one stopped before appending, and the delete can't be undone. The
+retraction's own refusal (an envelope with a reply or tool rows after it) stays as the backstop.
+
+Also: a reply that finalizes to nothing (whitespace, a local model's lone `<end_of_turn>`) is no reply; the
+tool loop counts only what comes before the marker.
+
 ### Not covered
 
-- Discord/SMS: a failed turn sends the sender nothing, and its question is an envelope, which doesn't set
-  the turn's question, so it isn't marked.
 - Satellite and local-mic turns, and any voice turn with no conversation bound, are marked for the model's
   next turn but not saved: the voice save carries no flags (stopped replies included).
 - Background turns (jobs, a job's re-engagement) are never marked: they record failure their own way (a
-  job's `failed` status; a re-engagement retracts and retries).
+  job's `failed` status; a re-engagement retracts its envelope and retries).
+- A session that loaded the conversation while a re-engagement attempt was failing keeps the retracted
+  envelope until it rebuilds, as it keeps an unmarked question (above).
+- A household wake word during a concurrent local-mic turn interrupts a messaging turn silently.
 - A new chat's first message that fails before its conversation exists is marked, but its line appears
   only after a reload (the bubble has no id yet and the frame no `client_ref`).
 - A provider error from a side call inside a turn that succeeds (a tool's summarizer) leaves a sticky toast
