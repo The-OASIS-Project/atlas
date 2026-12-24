@@ -935,3 +935,68 @@ covers the result); one shared compaction (each session may summarize ahead, and
 counts); the session-less local-microphone drops, a separate cause. The WebUI's stop-other-reply offer
 appears after 5 s (`stop_after_ms`): a reply's first tokens normally arrive sooner, and stopping another
 client's reply is a deliberate act.
+
+## 18. A turn with no reply leaves a mark on its question (PR #214, 2026-12-23)
+
+A turn that ended with no reply the user didn't stop left nothing behind: a 4-second toast and a transient
+`Error:` entry in the tab that asked, nothing after a reload or in another viewer, and a model that saw an
+unanswered question with no idea why. On 2026-12-22 the assistant reconstructed such a turn hours later from
+its tool rows and got the cause wrong. This section records why the fix took its shape; the mechanics are in
+[llm.md](https://github.com/The-OASIS-Project/dawn/blob/main/docs/arch/subsystems/llm.md) (beside the
+stopped-reply paragraph) and the `failed` row field, the `turn_failed` frame and the `empty_reply` flag
+(capability `failed_turns_marked`) in
+[WEBSOCKET_PROTOCOL.md](https://github.com/The-OASIS-Project/dawn/blob/main/docs/WEBSOCKET_PROTOCOL.md).
+A stopped reply, its older sibling, follows the same pattern: a `_`-key on the live message, a side table
+(`message_stopped`, v117), a note built at request time.
+
+### Why the question carries the mark
+
+A failed turn has no assistant row. A placeholder one would have to be skipped by every reader that
+replays history (Claude rejects empty assistant content), and the model would see a reply that never
+happened. So the question carries it: `_failed` on the live message, `message_failed` (v120) on its row,
+written by every writer of that row, including a new chat's first message saved after its turn ended. Three
+reasons, DAWN's own codes: `unavailable`, `error`, `no_reply`; a `no_reply` row also keeps the thinking the
+wordless ending left, shown where the reply would have been and never replayed. The provider's error text
+is not stored: it was never retained, it can echo request content, and a code is enough for the note and
+the line. The live toast still shows it and stays up (until dismissed or a later turn in view completes),
+since it is the only place the cause appears (a bad key, no credit).
+
+### Why one verdict, in `llm_call_finalize`
+
+No common end-of-turn point can tell a failure from the endings that aren't one: the turn's end sees a
+silent tool turn and a failed call alike, and only the worker knows a newer question superseded it.
+`llm_call_finalize` holds the call's error, the stop, the save-note state and the tool loop's own signals
+(`llm_tool_loop_did_skip_followup`, `llm_tool_loop_ended_wordless`), so it decides once for every
+session-based surface; the local mic, which calls the provider directly, makes the same decision from the
+same signals in `dawn.c`. A wordless ending is signalled by the tool loop itself, whenever a clean call ends
+the turn with nothing to show (whitespace included): a first call that ran no tools, the ask for the
+outcome, or a final tools-off call. Guessing it from an empty string misread silent tools, save steps and a
+failed ask for the outcome. A failed ask returns NULL, a failure, since a hard
+provider error can leave no error code. A global interrupt (a shutdown, a local-mic stop) is not a
+failure. The verdict resets when any turn begins, not in the WebUI's turn start: Tier-1 satellites and the
+local mic never run it.
+
+### Measured, and left out
+
+- **A `LEFT JOIN` for the mark.** The display reads take it as per-row primary-key subqueries, as the stopped
+  and email columns do. On the Jetson, synthetic data, 5,000 rows: 10.9 ms without the failed columns, 16.4 ms with the
+  subqueries, 14.4 ms with a join. Real conversations are a few hundred rows; not worth breaking the pattern.
+- **Marks in the sync point.** A session that loaded the conversation while the failing turn ran keeps the
+  question unmarked until it rebuilds. It needs two clients on one conversation, a load during the failing
+  turn and the failure; the mark is saved and a reload or a new session carries it.
+- **A retry button.** ArrowUp in the composer recalls the question.
+- **The colour.** Amber (`--warning`), not the stopped marker's grey: grey is 3.95:1 on the user bubble,
+  under AA, and a fault is meant to be seen on coming back.
+
+### Not covered
+
+- Discord/SMS: a failed turn sends the sender nothing, and its question is an envelope, which doesn't set
+  the turn's question, so it isn't marked.
+- Satellite and local-mic turns, and any voice turn with no conversation bound, are marked for the model's
+  next turn but not saved: the voice save carries no flags (stopped replies included).
+- Background turns (jobs, a job's re-engagement) are never marked: they record failure their own way (a
+  job's `failed` status; a re-engagement retracts and retries).
+- A new chat's first message that fails before its conversation exists is marked, but its line appears
+  only after a reload (the bubble has no id yet and the frame no `client_ref`).
+- A provider error from a side call inside a turn that succeeds (a tool's summarizer) leaves a sticky toast
+  no mark replaces.
